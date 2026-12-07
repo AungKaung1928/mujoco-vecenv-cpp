@@ -190,3 +190,20 @@ def test_results_per_seed_table():
         f"**{x[b]['return_mean']['mean']:.1f} ± {x[b]['return_mean']['sd']:.1f}** | "
         f"**{x[b]['survival_mean']['mean']:.2f} ± {x[b]['survival_mean']['sd']:.2f}**" for b in ("cpp", "python")) + " |")
     assert want in lines, want
+
+
+def test_results_final_eval_table():
+    """docs/RESULTS.md final-evaluation table (seed-0 policies, PD baseline) from runs/ppo_backend_seeds.json.
+    The PD pushes count is not in the JSON and stays untied."""
+    lines = _results()
+    s = _load("ppo_backend_seeds.json")
+    for backend, label in (("cpp", "| `runs/ppo_v2cpp.pt` | C++ env |"),
+                           ("python", "| microduck-rl `runs/ppo_v2.pt` | Python env |")):
+        p = s[backend]["policies"][0]
+        assert p["seed"] == 0
+        want = (f"{label} {p['return_mean']:.1f} ± {p['seed_std_return']:.1f} | {p['survival_mean']:.2f} | "
+                f"{p['upright_mean']:.2f} | {100 * p['height_p50']:.1f} cm | {p['pushes_unrecoverable']} |")
+        assert want in lines, want
+    pd = s["pd"]
+    want = f"| PD hold-pose | — | {pd['return_mean']:.1f} ± {pd['seed_std_return']:.1f} | {pd['survival_mean']:.2f} | — | — |"
+    assert any(l.startswith(want) for l in lines), want
