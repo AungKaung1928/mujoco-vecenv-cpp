@@ -160,3 +160,33 @@ def test_python_test_count():
             readme += f.read()
     for claim in (f"· {n} tests ·", f"{n} Python tests", f"`pytest tests/py`, {n} tests"):
         assert claim in readme, claim
+
+
+def _results():
+    with open(os.path.join(REPO, "docs", "RESULTS.md"), encoding="utf-8") as f:
+        return f.read().splitlines()
+
+
+def test_results_processes_vs_threads_table():
+    """docs/RESULTS.md sweep table, one row per worker count, from runs/compare_main.json."""
+    lines = _results()
+    for r in _load("compare_main.json")["rows"]:
+        want = (f"| {r['workers']} | {r['python']:,.0f} | {r['cpp']:,.0f} | {r['ratio']:.2f}x | "
+                f"{100 * r['cpp_efficiency']:.0f}% |")
+        assert want in lines, want
+
+
+def test_results_per_seed_table():
+    """docs/RESULTS.md per-seed PPO table and its mean row, from runs/ppo_backend_seeds.json."""
+    lines = _results()
+    s = _load("ppo_backend_seeds.json")
+    for c, p in zip(s["cpp"]["policies"], s["python"]["policies"]):
+        assert c["seed"] == p["seed"]
+        want = (f"| {c['seed']} | {c['return_mean']:.1f} ± {c['seed_std_return']:.1f} | {c['survival_mean']:.3f} | "
+                f"{p['return_mean']:.1f} ± {p['seed_std_return']:.1f} | {p['survival_mean']:.3f} |")
+        assert want in lines, want
+    x = {b: s[b]["summary"] for b in ("cpp", "python")}
+    want = ("| **mean ± sd over seeds** | " + " | ".join(
+        f"**{x[b]['return_mean']['mean']:.1f} ± {x[b]['return_mean']['sd']:.1f}** | "
+        f"**{x[b]['survival_mean']['mean']:.2f} ± {x[b]['survival_mean']['sd']:.2f}**" for b in ("cpp", "python")) + " |")
+    assert want in lines, want
