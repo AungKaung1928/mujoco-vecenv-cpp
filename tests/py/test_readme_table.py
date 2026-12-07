@@ -133,6 +133,12 @@ def test_results_key_points():
             f"across {c['episodes']} episodes") in text
     import numpy as np
     assert f"the float32 `OBS_SCALE` ({float(np.float32(0.05))})" in text
+    rc = next(r for r in _load("compare_contended.json")["rows"] if r["workers"] == 8)
+    assert f"({r8['ratio']:.2f}x, {rc['ratio']:.2f}x contended)" in text
+    e8 = next(r for r in _load("bench_cpp_env_main.json")["rows"] if r["threads"] == 8)
+    assert text.count(f"{100 * e8['efficiency']:.0f}% in the pure C++ sweep") == 2   # key point and section text
+    b1 = _load("ppo_backend_compare.json")["cpp"]["blocks"][1]
+    assert f"(clip fraction {b1['clipfrac_mean']:.2f}, KL spike to {b1['approx_kl_max']:.0f})" in text
     assert f"{r8['cpp']:,.0f} vs {r8['python']:,.0f} env-steps/s at 8 workers ({r8['ratio']:.2f}x" in text
     x = {b: s[b]["summary"]["return_mean"] for b in ("cpp", "python")}
     assert (f"score {x['cpp']['mean']:.1f} ± {x['cpp']['sd']:.1f} against "
