@@ -45,7 +45,7 @@ per run against 4.0–4.4 h.
 | `_vecenv_cpp`, `vecenv_cpp` | `python/` | pybind11 module and the drop-in `VecEnv`; `scripts/ppo_cpp.py` runs microduck-rl's PPO on it |
 | `bench_vecenv` | `bench/bench_vecenv.cpp` | the sweep and sustained protocol of microduck-rl's `bench.py`, plus a `bare` mode for the physics alone |
 | `compare.py` | `bench/compare.py` | Python processes vs C++ threads, alternating, same hour, same box |
-| tests | `tests/cpp`, `tests/py` | 39 C++ cases (417,519 assertions), 90 Python tests; CI runs the C++ cases under ASan+UBSan and TSan too (38 there: the `pthread_create` seam test is plain-build only) |
+| tests | `tests/cpp`, `tests/py` | 39 C++ cases (417,519 assertions), 91 Python tests; CI runs the C++ cases under ASan+UBSan and TSan too (38 there: the `pthread_create` seam test is plain-build only) |
 
 3,594 lines of own code. doctest is vendored (MIT). MuJoCo comes from the pip wheel: the
 headers and `libmujoco.so` ship inside it, so there is nothing to install system-wide, and
@@ -377,7 +377,7 @@ ppo.py logs):
 
 | block | return50 C++ / Python | clip fraction C++ / Python | KL mean (max) C++ | KL mean (max) Python | rate C++ / Python |
 |---|---|---|---|---|---|
-| 0–12.5M | 345.1 / 337.9 | 0.56 / 0.58 | 0.21 (11.0) | 0.22 (25.1) | 4,725 / 3,396 |
+| 0–12.5M | 345.1 / 337.9 | 0.56 / 0.58 | 0.21 (11.0) | 0.22 (25.0) | 4,725 / 3,396 |
 | 12.5–25M | 331.5 / 330.4 | 0.69 / 0.73 | 0.76 (65.7) | 0.84 (173.1) | 4,755 / 3,123 |
 | 25–37.5M, KL stop | 342.3 / 332.2 | 0.30 / 0.34 | 0.039 (0.53) | 0.042 (0.57) | 7,103 / 4,342 |
 | 37.5–50M, KL stop | 349.5 / 344.3 | 0.21 / 0.23 | 0.022 (0.08) | 0.022 (0.08) | 5,998 / 3,735 |
@@ -433,7 +433,7 @@ compounds; each env owns its model; sensor noise touches only the IMU blocks; 1,
 threads agree; N threaded envs equal N sequential ones; the thread budget is enforced; PCG64
 determinism, ranges and moments; the numpy summation order with a provably different input.
 
-Python (`pytest tests/py`, 90 tests, three of them for `scripts/aggregate_ppo_seeds.py`): the equality cases above at three seeds each plus two
+Python (`pytest tests/py`, 91 tests, three of them for `scripts/aggregate_ppo_seeds.py`): the equality cases above at three seeds each plus two
 DR cases at two seeds; every model field the randomiser writes, bit-identical after reset (3 variants x 2 seeds,
 nominal and DR: a +5 % force-limit error under DR passes the equality cases and fails here); every `make_config` /
 `dr_config` keyword read back at non-default values; the comparator itself (one planted finite difference in obs,

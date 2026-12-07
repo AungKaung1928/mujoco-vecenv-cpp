@@ -219,3 +219,20 @@ def test_results_cpp_sweep_tables():
             want = (f"| {r['threads']} | {r['env_steps_per_s']:,.0f} | {r['per_thread']:,.0f} | {r['speedup']:.2f}x | "
                     f"{100 * r['efficiency']:.0f}% | {100 * r['ref_drift']:+.1f}% |").replace("-", "−")
             assert want in text, want
+
+
+def test_results_training_blocks_table():
+    """docs/RESULTS.md training-curve table, one row per 12.5M-step block, from runs/ppo_backend_compare.json.
+    KL mean to 2 significant digits; KL max to 0.1 when >= 1, else 0.01 (the table once said 25.1 for 25.047)."""
+    lines = _results()
+    d = _load("ppo_backend_compare.json")
+
+    def mx(v):
+        return f"{v:.1f}" if v >= 1 else f"{v:.2f}"
+
+    for c, p in zip(d["cpp"]["blocks"], d["python"]["blocks"]):
+        assert c["steps"] == p["steps"]
+        want = (f" | {c['return50_mean']:.1f} / {p['return50_mean']:.1f} | {c['clipfrac_mean']:.2f} / {p['clipfrac_mean']:.2f} | "
+                f"{c['approx_kl_mean']:.2g} ({mx(c['approx_kl_max'])}) | {p['approx_kl_mean']:.2g} ({mx(p['approx_kl_max'])}) | "
+                f"{c['rate_mean']:,.0f} / {p['rate_mean']:,.0f} |")
+        assert any(l.startswith("| ") and l.endswith(want) for l in lines), want
