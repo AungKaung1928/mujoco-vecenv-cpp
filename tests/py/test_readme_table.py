@@ -128,6 +128,10 @@ def test_results_key_points():
     assert f"efficiency at 8 is {100 * r8['cpp_efficiency']:.0f}% under the Python-driven protocol" in text
     assert f"({100 * r8['python_efficiency']:.0f}% under the same Python-driven protocol)" in text
     assert f"(Python processes {100 * r8['python_efficiency']:.0f}% in the same runs)" in text
+    assert f"{r8['cpp']:,.0f} vs {r8['python']:,.0f} env-steps/s at 8 workers ({r8['ratio']:.2f}x" in text
+    x = {b: s[b]["summary"]["return_mean"] for b in ("cpp", "python")}
+    assert (f"score {x['cpp']['mean']:.1f} ± {x['cpp']['sd']:.1f} against "
+            f"{x['python']['mean']:.1f} ± {x['python']['sd']:.1f} (Welch") in text
 
 
 def test_diagram_numbers():
