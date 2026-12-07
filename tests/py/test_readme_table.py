@@ -236,3 +236,18 @@ def test_results_training_blocks_table():
                 f"{c['approx_kl_mean']:.2g} ({mx(c['approx_kl_max'])}) | {p['approx_kl_mean']:.2g} ({mx(p['approx_kl_max'])}) | "
                 f"{c['rate_mean']:,.0f} / {p['rate_mean']:,.0f} |")
         assert any(l.startswith("| ") and l.endswith(want) for l in lines), want
+
+
+def test_results_sustained_table():
+    """docs/RESULTS.md sustained run: every window rate, run time, and the peak / trough / recovery sentence."""
+    text = " ".join("\n".join(_results()).split())
+    s = _load("bench_cpp_sustained.json")
+    r = s["rates"]
+    assert f"`runs/bench_cpp_sustained.json`, {s['timestamp'][11:16]}, `env` mode" in text
+    assert "| env-steps/s | " + " | ".join(f"{x:,.0f}" for x in r) + " |" in text
+    lo = min(range(len(r)), key=r.__getitem__)
+    hi = max(range(lo, len(r)), key=r.__getitem__)
+    assert (f"Peak {max(r):,.0f}, a monotonic fall to {r[lo]:,.0f} at window {lo}, "
+            f"a climb to {r[hi]:,.0f} at window {hi}") in text
+    pk = r.index(max(r))
+    assert all(a >= b for a, b in zip(r[pk:lo], r[pk + 1:lo + 1]))     # "monotonic fall" from peak to trough
