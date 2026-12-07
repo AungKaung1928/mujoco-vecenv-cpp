@@ -207,3 +207,15 @@ def test_results_final_eval_table():
     pd = s["pd"]
     want = f"| PD hold-pose | — | {pd['return_mean']:.1f} ± {pd['seed_std_return']:.1f} | {pd['survival_mean']:.2f} | — | — |"
     assert any(l.startswith(want) for l in lines), want
+
+
+def test_results_cpp_sweep_tables():
+    """docs/RESULTS.md pure C++ sweeps (env and bare mode), every row and the run's time and load."""
+    text = "\n".join(_results())
+    for name in ("bench_cpp_env_main.json", "bench_cpp_bare_main.json"):
+        b = _load(name)
+        assert f"`runs/{name}`, {b['timestamp'][11:16]}, freshly rebooted, 1-min load {b['load1']:.2f}" in text, name
+        for r in b["rows"]:
+            want = (f"| {r['threads']} | {r['env_steps_per_s']:,.0f} | {r['per_thread']:,.0f} | {r['speedup']:.2f}x | "
+                    f"{100 * r['efficiency']:.0f}% | {100 * r['ref_drift']:+.1f}% |").replace("-", "−")
+            assert want in text, want
