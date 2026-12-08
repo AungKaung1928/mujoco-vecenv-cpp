@@ -154,7 +154,9 @@ def test_diagram_numbers():
     c = _load("contract.json")
     assert f'"{r8["python"]:,.0f} env-steps/s at 8 workers"' in readme
     assert f'"{r8["cpp"]:,.0f} env-steps/s at 8 workers<br/>{r8["ratio"]:.1f}–{rc["ratio"]:.1f}x' in readme
-    assert f'"{c["bit_identical"]:,} / {c["observations"]:,} observations bit-identical' in readme
+    assert (f'"{c["bit_identical"]:,} / {c["observations"]:,} observations bit-identical<br/>'
+            f'max abs diff {c["obs_max_abs_diff"]}, {c["info_mismatches"]} info mismatches"') in readme
+    assert f"# the equality table: max abs diff {c['obs_max_abs_diff']}," in readme
 
 
 def test_python_test_count():
