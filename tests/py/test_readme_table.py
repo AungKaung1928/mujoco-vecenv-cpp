@@ -264,3 +264,22 @@ def test_results_sustained_table():
             f"a climb to {r[hi]:,.0f} at window {hi}") in text
     pk = r.index(max(r))
     assert all(a >= b for a, b in zip(r[pk:lo], r[pk + 1:lo + 1]))     # "monotonic fall" from peak to trough
+
+
+def test_ppo_wall_clock_copies_match_results_seconds():
+    """README and RESULTS hour / speed-up ranges come from the per-seed seconds in RESULTS.md."""
+    import re
+    res = open(os.path.join(REPO, "docs", "RESULTS.md")).read()
+    readme = open(os.path.join(REPO, "README.md")).read()
+    cpp0 = int(re.search(r"\*\*Wall-clock for 50M steps:\*\* ([\d,]+) s", res).group(1).replace(",", ""))
+    py0 = int(re.search(r"That is about ([\d,]+) s", res).group(1).replace(",", ""))
+    m = re.search(r"C\+\+ ([\d,]+) s and ([\d,]+) s\s*\n?\(.*?\), Python ([\d,]+) s and ([\d,]+) s", res, re.S)
+    c1, c2, p1, p2 = (int(g.replace(",", "")) for g in m.groups())
+    cpp, py = [cpp0, c1, c2], [py0, p1, p2]
+    h = lambda xs: f"{min(xs) / 3600:.1f}–{max(xs) / 3600:.1f} h"
+    ratios = [p / c for p, c in zip(py, cpp)]
+    r = f"{min(ratios):.2f}x–{max(ratios):.2f}x"
+    assert f"{h(cpp)} vs {h(py)}, {r}" in readme
+    assert f"in {h(cpp)} against {h(py)}; the end-to-end gain is {r}" in res
+    assert f"in about {h(cpp)}\nper run against {h(py)}." in res
+    assert f"0.{round(100 * cpp0 / py0)} of" in res
