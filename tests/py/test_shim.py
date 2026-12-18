@@ -1,4 +1,7 @@
 """The drop-in VecEnv has vec_env.VecEnv's surface and semantics."""
+import functools
+import operator
+
 import numpy as np
 import pytest
 
@@ -36,7 +39,8 @@ def test_with_terms_carries_the_reward_decomposition(cpp, py):
         _, rew, _, infos = v.step(np.zeros((2, 14)))
         for r, i in zip(rew, infos):
             assert set(i["terms"]) == set(py.env.REWARD_V1)
-            assert sum(i["terms"].values()) == r
+            # left-to-right fold, as the env adds terms; sum() is compensated from Python 3.12 and can differ by 1 ulp
+            assert functools.reduce(operator.add, i["terms"].values()) == r
 
 
 def test_thread_count_does_not_change_the_numbers(cpp, py):
