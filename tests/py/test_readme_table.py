@@ -50,6 +50,11 @@ def test_contract_row():
             f"max abs diff {c['obs_max_abs_diff']:.1e}, {c['info_mismatches']} info mismatches | "
             f"{c['episodes']} episodes")
     assert want in _row("C++ env vs Python env"), want
+    # the fixed (non-DR) cases' latency and init noise, as the condition cell states them
+    fixed = [r for r in c["rows"] if not r["dr"]]
+    lat = "/".join(str(x) for x in sorted({r["latency"] for r in fixed}))
+    noise = "/".join(f"{x:g}" for x in sorted({r["init_noise"] for r in fixed}))
+    assert f"latency {lat}, noise {noise}," in _row("C++ env vs Python env"), (lat, noise)
 
 
 def test_contended_rerun_in_the_processes_vs_threads_row():
