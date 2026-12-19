@@ -164,6 +164,7 @@ def test_results_key_points():
     assert text.count(f"{100 * e8['efficiency']:.0f}% in the pure C++ sweep") == 2   # key point and section text
     b1 = _load("ppo_backend_compare.json")["cpp"]["blocks"][1]
     assert f"(clip fraction {b1['clipfrac_mean']:.2f}, KL spike to {b1['approx_kl_max']:.0f})" in text
+    assert f"the clip fraction climbed to {b1['clipfrac_mean']:.2f} and the KL spiked to {b1['approx_kl_max']:.0f} in the second block" in text
     assert f"{r8['cpp']:,.0f} vs {r8['python']:,.0f} env-steps/s at 8 workers ({r8['ratio']:.2f}x" in text
     x = {b: s[b]["summary"]["return_mean"] for b in ("cpp", "python")}
     assert (f"score {x['cpp']['mean']:.1f} ± {x['cpp']['sd']:.1f} against "
@@ -273,7 +274,8 @@ def test_results_training_blocks_table():
         want = (f" | {c['return50_mean']:.1f} / {p['return50_mean']:.1f} | {c['clipfrac_mean']:.2f} / {p['clipfrac_mean']:.2f} | "
                 f"{c['approx_kl_mean']:.2g} ({mx(c['approx_kl_max'])}) | {p['approx_kl_mean']:.2g} ({mx(p['approx_kl_max'])}) | "
                 f"{c['rate_mean']:,.0f} / {p['rate_mean']:,.0f} |")
-        assert any(l.startswith("| ") and l.endswith(want) for l in lines), want
+        label = f"| {c['steps'][0] / 1e6:g}–{c['steps'][1] / 1e6:g}M"
+        assert any(l.startswith(label) and l.endswith(want) for l in lines), (label, want)
 
 
 def test_results_sustained_table():
