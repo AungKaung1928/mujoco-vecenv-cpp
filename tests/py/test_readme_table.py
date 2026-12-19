@@ -171,6 +171,7 @@ def test_results_key_points():
     assert len({r["kw"]["reward"] for r in c["rows"]}) == 2
     assert (f"The {c['episodes']} episodes cover both reward versions, latency {lat[0]} and {lat[1]}, "
             f"initial noise {noi[0]:g} and {noi[1]:g}") in text
+    assert f"one core, 14 s on the laptop (2026-11-23). MuJoCo {c['mujoco']}," in text   # version the contract ran on
     sc = [r["kw"] for r in c["rows"] if "action_scale" in r["kw"]][0]
     assert f"action scale of {float(sc['action_scale']):g} with {['zero', 'one', 'two', 'three', 'four', 'five'][int(sc['n_pushes'])]} pushes" in text
     assert (f"| {c['episodes']} | {c['observations']:,} | {c['bit_identical']:,} "
