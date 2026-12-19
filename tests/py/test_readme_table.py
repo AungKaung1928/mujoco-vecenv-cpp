@@ -171,6 +171,10 @@ def test_results_key_points():
     assert len({r["kw"]["reward"] for r in c["rows"]}) == 2
     assert (f"The {c['episodes']} episodes cover both reward versions, latency {lat[0]} and {lat[1]}, "
             f"initial noise {noi[0]:g} and {noi[1]:g}") in text
+    sc = [r["kw"] for r in c["rows"] if "action_scale" in r["kw"]][0]
+    assert f"action scale of {float(sc['action_scale']):g} with {['zero', 'one', 'two', 'three', 'four', 'five'][int(sc['n_pushes'])]} pushes" in text
+    assert (f"| {c['episodes']} | {c['observations']:,} | {c['bit_identical']:,} "
+            f"({100 * c['bit_identical'] / c['observations']:.2f}%) |") in text
     dr = sorted({(r["latency"], round(r["init_noise"], 3)) for r in c["rows"] if r["dr"]})
     assert (f"two DR cases with injected factors (latency {dr[0][0]} and {dr[1][0]}, "
             f"initial noise {dr[0][1]} and {dr[1][1]})") in text
