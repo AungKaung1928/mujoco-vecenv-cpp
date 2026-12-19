@@ -144,6 +144,9 @@ def test_results_key_points():
     ss = sorted(s[b]["summary"]["survival_mean"]["sd"] for b in ("cpp", "python"))
     rs = sorted(s[b]["summary"]["return_mean"]["sd"] for b in ("cpp", "python"))
     assert f"(survival sd {ss[0]:.2f}–{ss[1]:.2f}, return sd {rs[0]:.0f}–{rs[1]:.0f} over seeds)" in text
+    be = _load("bench_cpp_env_main.json")
+    assert be["stable"] and (f"`runs/bench_cpp_env_main.json`, {be['timestamp'][11:16]}, freshly rebooted, 1-min load {be['load1']:.2f}, "
+                             f"reference drift within {100 * abs(be['worst_ref_drift']):.1f}%, **stable**.") in text
     bt = _load("bench_cpp_bare_main.json")
     rt = bt["ref_trend"]
     assert bt["trending"] and rt["direction"] == "rising"
