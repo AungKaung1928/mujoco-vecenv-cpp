@@ -339,7 +339,9 @@ seeds (the same five for both), ± is the standard deviation over the five seed 
 This first pair is training seed 0. Seeds 1 and 2 follow below.
 
 Paired by evaluation seed, the C++-trained policy scores −3.5, −0.9, −3.7, −8.3 and +2.4
-against the Python-trained one: mean −2.8, sd 3.9 over five seeds, about 1.6 standard errors.
+against the Python-trained one: mean −2.8, sd 3.9 over five seeds, about 1.6 standard errors
+(`per_seed_return` in `runs/eval_v2cpp_groundcontact.json` here and in microduck-rl main's
+`runs/eval_v2_groundcontact.json`; not checked in CI, whose microduck-rl pin holds an older eval).
 That is inside the noise of the evaluation. The evaluation noise is not the large term,
 though; the run-to-run spread is, so the run was repeated.
 
