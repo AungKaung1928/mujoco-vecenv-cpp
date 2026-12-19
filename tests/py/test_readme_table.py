@@ -125,6 +125,9 @@ def test_results_key_points():
     s = _load("ppo_backend_seeds.json")
     t = s["cpp_minus_python"]["return_mean"]
     assert f"(Welch t {t['t']:.1f}, df {t['df']:.1f})".replace("-", "−") in text
+    sm = s["cpp_minus_python"]["survival_mean"]
+    assert (f"C++ minus Python, Welch over training seeds: return {t['diff']:.1f} (t {t['t']:.1f}, df {t['df']:.1f}), "
+            f"survival {sm['diff']:+.2f} (t {sm['t']:.2f}, df {sm['df']:.1f}).").replace("-", "−") in text
     sv = {b: s[b]["summary"]["survival_mean"] for b in ("cpp", "python")}
     assert (f"three seeds span {sv['cpp']['min']:.2f}–{sv['cpp']['max']:.2f} (C++) and "
             f"{sv['python']['min']:.2f}–{sv['python']['max']:.2f} (Python)") in text
