@@ -129,6 +129,8 @@ def test_results_key_points():
     assert f"Upright fraction is {min(up):.2f}–{max(up):.2f} for all six policies." in text
     hp = sorted(100 * v for b in ("cpp", "python") for v in s[b]["summary"]["height_p50"]["values"])
     assert f"Median trunk height is {hp[0]:.1f}–{hp[4]:.1f} cm for five" in text and hp[5] - hp[4] > 1
+    ph = s["python"]["summary"]["height_p50"]["values"]
+    assert f"Python seed {ph.index(max(ph))} holds {100 * max(ph):.1f} cm, the one policy that found a taller posture" in text
     svp = s["python"]["summary"]["survival_mean"]
     svc = s["cpp"]["summary"]["survival_mean"]
     assert f"the Python seeds span {svp['min']:.2f}–{svp['max']:.2f} and the C++ seeds {svc['min']:.2f}–{svc['max']:.2f}." in text
