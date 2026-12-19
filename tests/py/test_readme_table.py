@@ -276,6 +276,10 @@ def test_results_training_blocks_table():
                 f"{c['rate_mean']:,.0f} / {p['rate_mean']:,.0f} |")
         label = f"| {c['steps'][0] / 1e6:g}–{c['steps'][1] / 1e6:g}M"
         assert any(l.startswith(label) and l.endswith(want) for l in lines), (label, want)
+    r = [c["rate_mean"] / p["rate_mean"] for c, p in zip(d["cpp"]["blocks"], d["python"]["blocks"])]
+    text = " ".join(" ".join(lines).split())
+    assert (f"The gain is {min(r[:2]):.2f}–{max(r[:2]):.2f}x while every update runs its full 5 epochs, "
+            f"and {min(r[2:]):.2f}–{max(r[2:]):.2f}x once the KL stop") in text
 
 
 def test_results_sustained_table():
