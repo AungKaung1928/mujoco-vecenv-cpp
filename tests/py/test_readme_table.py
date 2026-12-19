@@ -139,6 +139,11 @@ def test_results_key_points():
     ss = sorted(s[b]["summary"]["survival_mean"]["sd"] for b in ("cpp", "python"))
     rs = sorted(s[b]["summary"]["return_mean"]["sd"] for b in ("cpp", "python"))
     assert f"(survival sd {ss[0]:.2f}–{ss[1]:.2f}, return sd {rs[0]:.0f}–{rs[1]:.0f} over seeds)" in text
+    bt = _load("bench_cpp_bare_main.json")
+    rt = bt["ref_trend"]
+    assert bt["trending"] and rt["direction"] == "rising"
+    assert (f"the single-thread reference rose {100 * rt['span']:.1f}% across "
+            f"{['zero', 'one', 'two', 'three', 'four'][rt['run']]} consecutive windows") in text
     sm = s["cpp_minus_python"]["survival_mean"]
     assert (f"C++ minus Python, Welch over training seeds: return {t['diff']:.1f} (t {t['t']:.1f}, df {t['df']:.1f}), "
             f"survival {sm['diff']:+.2f} (t {sm['t']:.2f}, df {sm['df']:.1f}).").replace("-", "−") in text
