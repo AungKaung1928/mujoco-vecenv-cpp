@@ -130,7 +130,9 @@ def test_results_key_points():
     hp = sorted(100 * v for b in ("cpp", "python") for v in s[b]["summary"]["height_p50"]["values"])
     assert f"Median trunk height is {hp[0]:.1f}–{hp[4]:.1f} cm for five" in text and hp[5] - hp[4] > 1
     svp = s["python"]["summary"]["survival_mean"]
-    assert f"the Python seeds span {svp['min']:.2f}–{svp['max']:.2f}" in text
+    svc = s["cpp"]["summary"]["survival_mean"]
+    assert f"the Python seeds span {svp['min']:.2f}–{svp['max']:.2f} and the C++ seeds {svc['min']:.2f}–{svc['max']:.2f}." in text
+    assert f"With one seed each it read {svc['values'][0]:.2f} against {svp['values'][0]:.2f}," in text
     rc, rp = s["cpp"]["summary"]["return_mean"], s["python"]["summary"]["return_mean"]
     assert (f"score {rc['mean']:.1f} ± {rc['sd']:.1f} of 500 on the Python env, against "
             f"{rp['mean']:.1f} ± {rp['sd']:.1f} for the policies trained there") in text
