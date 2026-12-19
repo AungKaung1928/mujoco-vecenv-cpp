@@ -125,6 +125,12 @@ def test_results_key_points():
     s = _load("ppo_backend_seeds.json")
     t = s["cpp_minus_python"]["return_mean"]
     assert f"(Welch t {t['t']:.1f}, df {t['df']:.1f})".replace("-", "−") in text
+    up = [v for b in ("cpp", "python") for v in s[b]["summary"]["upright_mean"]["values"]]
+    assert f"Upright fraction is {min(up):.2f}–{max(up):.2f} for all six policies." in text
+    hp = sorted(100 * v for b in ("cpp", "python") for v in s[b]["summary"]["height_p50"]["values"])
+    assert f"Median trunk height is {hp[0]:.1f}–{hp[4]:.1f} cm for five" in text and hp[5] - hp[4] > 1
+    svp = s["python"]["summary"]["survival_mean"]
+    assert f"the Python seeds span {svp['min']:.2f}–{svp['max']:.2f}" in text
     sm = s["cpp_minus_python"]["survival_mean"]
     assert (f"C++ minus Python, Welch over training seeds: return {t['diff']:.1f} (t {t['t']:.1f}, df {t['df']:.1f}), "
             f"survival {sm['diff']:+.2f} (t {sm['t']:.2f}, df {sm['df']:.1f}).").replace("-", "−") in text
