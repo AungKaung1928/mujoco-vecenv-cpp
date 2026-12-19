@@ -153,6 +153,11 @@ def test_results_key_points():
     c = _load("contract.json")
     assert (f"{c['bit_identical']:,} of {c['observations']:,} observations, every reward and every flag match "
             f"across {c['episodes']} episodes") in text
+    nd = [r for r in c["rows"] if not r["dr"]]
+    lat, noi = sorted({r["latency"] for r in nd}), sorted({r["init_noise"] for r in nd})
+    assert len({r["kw"]["reward"] for r in c["rows"]}) == 2
+    assert (f"The {c['episodes']} episodes cover both reward versions, latency {lat[0]} and {lat[1]}, "
+            f"initial noise {noi[0]:g} and {noi[1]:g}") in text
     dr = sorted({(r["latency"], round(r["init_noise"], 3)) for r in c["rows"] if r["dr"]})
     assert (f"two DR cases with injected factors (latency {dr[0][0]} and {dr[1][0]}, "
             f"initial noise {dr[0][1]} and {dr[1][1]})") in text
