@@ -131,6 +131,12 @@ def test_results_key_points():
     assert f"Median trunk height is {hp[0]:.1f}–{hp[4]:.1f} cm for five" in text and hp[5] - hp[4] > 1
     svp = s["python"]["summary"]["survival_mean"]
     assert f"the Python seeds span {svp['min']:.2f}–{svp['max']:.2f}" in text
+    rc, rp = s["cpp"]["summary"]["return_mean"], s["python"]["summary"]["return_mean"]
+    assert (f"score {rc['mean']:.1f} ± {rc['sd']:.1f} of 500 on the Python env, against "
+            f"{rp['mean']:.1f} ± {rp['sd']:.1f} for the policies trained there") in text
+    ss = sorted(s[b]["summary"]["survival_mean"]["sd"] for b in ("cpp", "python"))
+    rs = sorted(s[b]["summary"]["return_mean"]["sd"] for b in ("cpp", "python"))
+    assert f"(survival sd {ss[0]:.2f}–{ss[1]:.2f}, return sd {rs[0]:.0f}–{rs[1]:.0f} over seeds)" in text
     sm = s["cpp_minus_python"]["survival_mean"]
     assert (f"C++ minus Python, Welch over training seeds: return {t['diff']:.1f} (t {t['t']:.1f}, df {t['df']:.1f}), "
             f"survival {sm['diff']:+.2f} (t {sm['t']:.2f}, df {sm['df']:.1f}).").replace("-", "−") in text
