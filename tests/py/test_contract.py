@@ -56,6 +56,36 @@ def test_a_wrong_push_is_detected(py, cpp):
     assert diverged
 
 
+def test_a_nan_action_does_the_same_in_both_envs(py, cpp, tmp_path, monkeypatch):
+    """np.clip keeps a NaN, so the Python env lets it through; the C++ env must do exactly that:
+    the same NaN observation slot (prev_action of that joint, once), the same two NaN rewards
+    (the action-rate term, this step and the next), and bit-equal finite values around them."""
+    import numpy as np
+    monkeypatch.chdir(tmp_path)      # MuJoCo logs the bad ctrl to MUJOCO_LOG.TXT in the working directory
+    from vecenv_cpp import Env, episode_params, make_config
+    kw = dict(variant="groundcontact", reward="v2")
+    pe = py.env.MicroduckEnv(seed=3, **kw)
+    pe.reset(seed=3)
+    qi, vi = py.common.actuated_qpos_index(pe.model), py.common.actuated_qvel_index(pe.model)
+    ce = Env(make_config(**kw), 3)
+    ce.reset(episode_params(pe.data.qpos[qi], pe.data.qvel[vi], pe._push_at, pe._push_vel))
+    rng = np.random.default_rng(0)
+    nan_rewards, nan_slots = [], []
+    for t in range(30):
+        a = rng.uniform(-1, 1, 14)
+        if t == 10:
+            a[3] = np.nan
+        o1, r1, _, _ = pe.step(a)
+        o2, r2, _, _ = ce.step(a)
+        assert np.array_equal(o1, o2, equal_nan=True), t
+        assert r1 == r2 or (np.isnan(r1) and np.isnan(r2)), (t, r1, r2)
+        if np.isnan(r2):
+            nan_rewards.append(t)
+        nan_slots += [(t, int(j)) for j in np.flatnonzero(np.isnan(o2))]
+    assert nan_rewards == [10, 11]
+    assert nan_slots == [(10, 28 + 3)]
+
+
 def test_a_nan_from_cpp_is_not_a_match(py, cpp, monkeypatch):
     """A NaN must fail the tolerances: builtin max(running, nan) keeps the running value."""
     import numpy as np

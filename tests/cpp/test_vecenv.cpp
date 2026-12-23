@@ -1,7 +1,9 @@
 // The threaded layer must be invisible: the same numbers at any thread count,
 // and the same numbers as N environments stepped one after another.
+#include <algorithm>
 #include <atomic>
 #include <cerrno>
+#include <cmath>
 #include <cstring>
 #include <stdexcept>
 #include <system_error>
@@ -146,6 +148,111 @@ TEST_CASE("stepping before reset throws on the calling thread, also with worker 
         v.reset();
         CHECK_NOTHROW(v.step(a.data()));
     }
+}
+
+TEST_CASE("5 envs on 1, 2 and 3 threads (not divisible), DR and sensor noise on: identical, autoreset included") {
+    // The parity case above runs 4 envs with the default config, where no worker draws a
+    // random number after the first reset. Here every autoreset samples DR on a worker
+    // thread and every observation draws sensor noise, from that env's own generator.
+    auto c = th::cfg();
+    c.dr = true;
+    c.sensor_noise = true;
+    VecEnv v1(c, 5, 7, 1), v2(c, 5, 7, 2), v3(c, 5, 7, 3);
+    const auto t1 = run(v1, 260, 5), t2 = run(v2, 260, 5), t3 = run(v3, 260, 5);
+    CHECK(t1.obs == t2.obs);
+    CHECK(t1.obs == t3.obs);
+    CHECK(t1.rew == t2.rew);
+    CHECK(t1.rew == t3.rew);
+    CHECK(t1.done == t2.done);
+    CHECK(t1.done == t3.done);
+    CHECK(t1.term == t2.term);
+    CHECK(t1.term == t3.term);
+    CHECK(t1.term.size() == 5 * static_cast<std::size_t>(kObsDim));   // each env ended once
+    CHECK(v3.num_threads() == 3);
+}
+
+TEST_CASE("one env: any thread request runs on the caller's thread and equals a bare Env") {
+    const auto c = th::cfg();
+    VecEnv v(c, 1, 42, 4);
+    CHECK(v.num_threads() == 1);
+    Env e(c, th::proto(), 42);
+    v.reset();
+    e.reset();
+    float o[kObsDim];
+    e.observe(o);
+    CHECK(std::equal(o, o + kObsDim, v.obs()));
+    PCG64 r(3);
+    double a[kNAct];
+    for (int k = 0; k < 30; ++k) {
+        for (auto& x : a) x = r.uniform(-1.0, 1.0);
+        StepInfo info;
+        e.step(a, o, &info);
+        v.step(a);
+        CHECK(std::equal(o, o + kObsDim, v.obs()));
+        CHECK(info.reward == v.rewards()[0]);
+    }
+}
+
+TEST_CASE("reset with no step in between is a new draw; a reset mid-episode restarts the clock") {
+    const auto c = th::cfg();
+    const int n = 3;
+    const auto len = static_cast<std::size_t>(n) * kObsDim;
+    VecEnv v1(c, n, 11, 1), v2(c, n, 11, 2);
+    v1.reset();
+    v2.reset();
+    const std::vector<float> first(v1.obs(), v1.obs() + len);
+    CHECK(std::equal(first.begin(), first.end(), v2.obs()));
+    v1.reset();
+    v2.reset();
+    const std::vector<float> second(v1.obs(), v1.obs() + len);
+    CHECK(first != second);                                   // the initial noise was drawn again
+    CHECK(std::equal(second.begin(), second.end(), v2.obs()));
+
+    std::vector<double> a(static_cast<std::size_t>(n) * kNAct, 0.0);
+    for (int k = 0; k < 100; ++k) v2.step(a.data());
+    v2.reset();
+    for (int i = 0; i < n; ++i) CHECK(v2.env(i).t() == 0);
+    for (int k = 0; k < c.episode_steps - 1; ++k) {
+        v2.step(a.data());
+        for (int i = 0; i < n; ++i) REQUIRE(v2.dones()[i] == 0);
+    }
+    v2.step(a.data());                                         // step 250 of the new episode, not 150
+    for (int i = 0; i < n; ++i) CHECK(v2.dones()[i] == 1);
+}
+
+TEST_CASE("a NaN action stays in its own env: two NaN rewards, one NaN observation, the neighbour untouched") {
+    // np.clip keeps a NaN and so does np::clip, so the Python env does the same. MuJoCo zeroes a
+    // bad ctrl for that step, the state stays finite; the NaN lives in prev_action for one step
+    // (observation slots 28..41) and in the action-rate term for two.
+    // MuJoCo's default warning handler prints and appends to MUJOCO_LOG.TXT in the working
+    // directory; the bad-ctrl warning is expected here, so it is counted instead.
+    static std::atomic<int> warnings{0};
+    struct Quiet {
+        void (*old)(const char*) = mju_user_warning;
+        Quiet() { mju_user_warning = [](const char*) { warnings.fetch_add(1); }; }
+        ~Quiet() { mju_user_warning = old; }
+    } quiet;
+    const auto c = th::cfg();
+    VecEnv clean(c, 2, 100, 2), dirty(c, 2, 100, 2);
+    clean.reset();
+    dirty.reset();
+    PCG64 r(0);
+    std::vector<double> a(2 * kNAct), b;
+    for (int k = 0; k < 20; ++k) {
+        for (auto& x : a) x = r.uniform(-1.0, 1.0);
+        b = a;
+        if (k == 5) b[3] = std::nan("");                       // env 0, joint 3
+        clean.step(a.data());
+        dirty.step(b.data());
+        CHECK(std::equal(clean.obs() + kObsDim, clean.obs() + 2 * kObsDim, dirty.obs() + kObsDim));
+        CHECK(clean.rewards()[1] == dirty.rewards()[1]);
+        CHECK(std::isnan(dirty.rewards()[0]) == (k == 5 || k == 6));
+        int nan_slots = 0;
+        for (int j = 0; j < kObsDim; ++j) nan_slots += std::isnan(dirty.obs()[j]) ? 1 : 0;
+        CHECK(nan_slots == (k == 5 ? 1 : 0));
+        if (k == 5) CHECK(std::isnan(dirty.obs()[28 + 3]));
+    }
+    CHECK(warnings.load() == 1);                               // MuJoCo saw the bad ctrl once
 }
 
 #if !defined(__SANITIZE_ADDRESS__) && !defined(__SANITIZE_THREAD__)

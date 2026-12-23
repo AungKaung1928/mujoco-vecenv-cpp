@@ -45,7 +45,7 @@ per run against 3.8–4.4 h.
 | `_vecenv_cpp`, `vecenv_cpp` | `python/` | pybind11 module and the drop-in `VecEnv`; `scripts/ppo_cpp.py` runs microduck-rl's PPO on it |
 | `bench_vecenv` | `bench/bench_vecenv.cpp` | the sweep and sustained protocol of microduck-rl's `bench.py`, plus a `bare` mode for the physics alone |
 | `compare.py` | `bench/compare.py` | Python processes vs C++ threads, alternating, same hour, same box |
-| tests | `tests/cpp`, `tests/py` | 39 C++ cases (417,519 assertions), 93 Python tests; CI runs the C++ cases under ASan+UBSan and TSan too (38 there: the `pthread_create` seam test is plain-build only) |
+| tests | `tests/cpp`, `tests/py` | 43 C++ cases (418,429 assertions), 94 Python tests; CI runs the C++ cases under ASan+UBSan and TSan too (42 there: the `pthread_create` seam test is plain-build only) |
 
 3,594 lines of own code. doctest is vendored (MIT). MuJoCo comes from the pip wheel: the
 headers and `libmujoco.so` ship inside it, so there is nothing to install system-wide, and
@@ -421,7 +421,7 @@ spread is why the ratio is quoted per stage and not as a single number.
 
 ## Tests
 
-C++ (`./build/vecenv_tests`, doctest, 39 cases, 417,519 assertions): the observation is 48 finite floats with the
+C++ (`./build/vecenv_tests`, doctest, 43 cases, 418,429 assertions): the observation is 48 finite floats with the
 float32 scale; zero action commands STAND exactly and out-of-range actions clip to the joint
 limits; projected gravity reads (0, 0, −1) upright and stays a unit vector through 120 steps of
 thrashing; `done` fires once, on step 250, as a truncation; reward equals the ordered sum of
@@ -432,14 +432,17 @@ delays the applied action by exactly `latency` steps while `prev_action` stays c
 baseline falls; the held-out variants give 48 dims through strided indices; DR ranges are the
 min/max of the four fits, samples stay inside them, apply/restore are exact and nothing
 compounds; each env owns its model; sensor noise touches only the IMU blocks; 1, 2 and 4
-threads agree; N threaded envs equal N sequential ones; the thread budget is enforced; PCG64
+threads agree; 5 envs on 1, 2 and 3 threads agree with DR and sensor noise on; one env on any thread
+request equals a bare `Env`; a second reset is a new draw and a mid-episode reset restarts the clock; a NaN
+action stays in its own env (two NaN rewards, one NaN observation slot); N threaded envs equal N sequential ones;
+the thread budget is enforced; PCG64
 determinism, ranges and moments; the numpy summation order with a provably different input.
 
-Python (`pytest tests/py`, 93 tests, three of them for `scripts/aggregate_ppo_seeds.py`): the equality cases above at three seeds each plus two
+Python (`pytest tests/py`, 94 tests, three of them for `scripts/aggregate_ppo_seeds.py`): the equality cases above at three seeds each plus two
 DR cases at two seeds; every model field the randomiser writes, bit-identical after reset (3 variants x 2 seeds,
 nominal and DR: a +5 % force-limit error under DR passes the equality cases and fails here); every `make_config` /
 `dr_config` keyword read back at non-default values; the comparator itself (one planted finite difference in obs,
-reward, each info flag, done or trunk height must show in the report); the push-shift sensitivity check; PCG64 raw/double/uniform against
+reward, each info flag, done or trunk height must show in the report); the push-shift sensitivity check; a NaN action gives the same NaN pattern in both envs; PCG64 raw/double/uniform against
 numpy's internal state at three seeds; header, library and wheel are one MuJoCo version;
 constants, scale table, term names and DR ranges equal the Python module's; the drop-in
 `VecEnv` has `vec_env.VecEnv`'s shapes, dtypes, info keys, `terminal_obs` on every done,
