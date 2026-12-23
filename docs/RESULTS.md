@@ -11,7 +11,7 @@ Design, equality contract, throughput and PPO results behind the short [README](
 - **Limits.** Same seed draws different pushes (C++ splitmix vs numpy SeedSequence), so backends compare statistically, never step by step; bit equality is shown on one machine, one compiler, one libm; sensor noise is not contract-tested; the bare sweep carries a TRENDING verdict from a detector that fires on this box's 5% single-thread scatter; one robot, no rendering.
 
 
-[microduck-rl](https://github.com/AungKaung1928/microduck-rl) trains a balance-and-recover
+[microduck-rl](https://github.com/AungKaung1928/microduck-rl) trains a balance-under-pushes
 policy for the Microduck biped on a laptop with no GPU. Its environment is Python, and
 because the interpreter cannot step two environments at once, the vector env runs N
 environments in N forked processes. Two things were measured there and left open: the Python

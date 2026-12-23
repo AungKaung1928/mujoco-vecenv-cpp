@@ -59,6 +59,10 @@ def test_contract_row():
 
 def test_contended_rerun_in_the_processes_vs_threads_row():
     r8 = next(r for r in _load("compare_contended.json")["rows"] if r["workers"] == 8)
+    drift = [_load(f)["worst_ref_drift"] for f in ("compare_main.json", "compare_contended.json")]
+    assert not any(_load(f)["stable"] for f in ("compare_main.json", "compare_contended.json"))
+    assert (f"drifted by up to {100 * drift[0]:.0f}% and {100 * drift[1]:.0f}% during the two runs, "
+            "so both are marked unstable") in _row("Python processes vs C++ threads")
     want = f"contended rerun {r8['python']:,.0f} vs {r8['cpp']:,.0f}, {r8['ratio']:.2f}x"
     assert want in _row("Python processes vs C++ threads"), want
 
@@ -115,7 +119,9 @@ def test_headline_sentence():
     r8 = next(r for r in _load("compare_main.json")["rows"] if r["workers"] == 8)
     with open(os.path.join(REPO, "README.md"), encoding="utf-8") as f:
         head = " ".join(f.read().split("\n\n")[1].split())
-    assert f"bit for bit ({c['bit_identical']:,} / {c['observations']:,} observations), at {r8['ratio']:.2f}x" in head, head
+    rc = next(r for r in _load("compare_contended.json")["rows"] if r["workers"] == 8)
+    assert (f"bit for bit ({c['bit_identical']:,} / {c['observations']:,} observations), at {r8['ratio']:.2f}x the Python "
+            f"env-steps/s on 8 workers ({rc['ratio']:.2f}x in a second run; the timing reference was unstable in both)") in head, head
 
 
 def test_results_key_points():

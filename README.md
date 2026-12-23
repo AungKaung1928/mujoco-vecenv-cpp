@@ -1,6 +1,6 @@
 # mujoco-vecenv-cpp
 
-Threaded MuJoCo vector environment in C++ that returns the same observations, rewards and flags as the Python reference, bit for bit (6,275 / 6,275 observations), at 1.93x the Python env-steps/s on 8 workers.
+Threaded MuJoCo vector environment in C++ that returns the same observations, rewards and flags as the Python reference, bit for bit (6,275 / 6,275 observations), at 1.93x the Python env-steps/s on 8 workers (2.04x in a second run; the timing reference was unstable in both).
 
 ```mermaid
 flowchart LR
@@ -33,7 +33,7 @@ flowchart LR
 | method | metric | value | condition |
 |---|---|---|---|
 | C++ env vs Python env | observations bit-identical | 6,275 / 6,275 (100.00%), max abs diff 0.0e+00, 0 info mismatches | 25 episodes, both reward versions, latency 0/2, noise 0/0.02, two held-out variants, two DR cases, sensor noise off |
-| Python processes vs C++ threads | env-steps/s at 8 workers | 6,385 vs 12,327, 1.93x | random actions, same hour, `compare_main.json`; contended rerun 6,668 vs 13,612, 2.04x |
+| Python processes vs C++ threads | env-steps/s at 8 workers | 6,385 vs 12,327, 1.93x | random actions, same hour, `compare_main.json`; contended rerun 6,668 vs 13,612, 2.04x; the 1-process timing reference drifted by up to 39% and 13% during the two runs, so both are marked unstable: read about 2x |
 | C++ sweep, `env` mode | env-steps/s, 1 → 8 threads | 5,639 → 20,287, 3.60x, 45% efficiency | `groundcontact`, reward v2, stable reference |
 | C++ sweep, `bare` mode | env-steps/s, 1 → 8 threads | 5,404 → 27,011, 5.00x, 62% efficiency | 10 × `mj_step`, TRENDING verdict, rows reproduced within 1% |
 | C++ sustained, 8 threads | plateau band | 13,329–16,238 (22% band), peak 20,829 | 18 × 20 s windows, `env` mode |
