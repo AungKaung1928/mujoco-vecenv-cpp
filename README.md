@@ -41,7 +41,7 @@ flowchart LR
 | PPO 50M, Python env | return of 500 · survival | 348.1 ± 8.1 · 0.87 ± 0.14 | same protocol |
 | PD hold-pose | return of 500 | 175.8 ± 0.2 | baseline, no learning |
 | PPO 50M wall-clock | C++ vs Python | 3.1–3.2 h vs 3.8–4.4 h, 1.25x–1.43x | per training seed, same laptop |
-| Tests | C++ · Python · CI | 43 cases / 418,429 assertions · 94 tests · ASan+UBSan and TSan | every commit, microduck-rl pinned |
+| Tests | C++ · Python · CI | 43 cases / 418,429 assertions · 95 tests · ASan+UBSan and TSan | every commit, microduck-rl pinned |
 
 ## Quick start
 
@@ -49,10 +49,10 @@ Linux, C++17 compiler, CMake ≥ 3.18, Python ≥ 3.8, CPU only. Needs [microduc
 
 ```bash
 git clone https://github.com/AungKaung1928/microduck-rl.git ../microduck-rl   # first time only
-(cd ../microduck-rl && ./fetch_assets.sh)                                     # first time only
 git clone <this repo URL>
 cd mujoco-vecenv-cpp
 python3 -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt   # first time only
+(cd ../microduck-rl && ./fetch_assets.sh)   # first time only; load-tests the model, so it needs the active venv
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j4
 ./build/vecenv_tests && python -m pytest tests/py -q
 python scripts/contract_report.py   # the equality table: max abs diff 0.0, 14 s on one laptop core

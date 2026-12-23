@@ -83,6 +83,18 @@ def test_accepts_microduck_rl_domain_randomizer_and_refuses_bad_kwargs(cpp, py):
         cpp.VecEnv(n=2, seed=0, variant="no_such_variant")
 
 
+def test_step_refuses_a_wrong_action_shape_and_names_the_right_one(cpp):
+    with cpp.VecEnv(n=3, seed=0) as v:
+        before = v._last_obs.copy()
+        for bad in ((14, 3), (42,), (14,), (2, 14), (3, 13), (1, 3, 14)):
+            with pytest.raises(ValueError) as err:
+                v.step(np.zeros(bad))
+            assert "(3, 14)" in str(err.value) and str(bad) in str(err.value)
+        assert np.array_equal(v._v.obs(), before)      # a refused call steps nothing
+        for good in (np.zeros((3, 14)), np.zeros((3, 14), np.float32), [[0.0] * 14] * 3, np.zeros((14, 3)).T):
+            assert v.step(good)[0].shape == (3, 48)
+
+
 def test_single_env_refuses_step_before_reset(cpp):
     e = cpp.Env(cpp.make_config(), 0)
     with pytest.raises(RuntimeError):

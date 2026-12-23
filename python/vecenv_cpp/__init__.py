@@ -134,8 +134,7 @@ class VecEnv:
         return self._last_obs.copy()
 
     def step(self, actions):
-        actions = np.asarray(actions, dtype=np.float64).reshape(self.n, ACT_DIM)
-        obs, rew, done, infos = self._v.step(actions, self.with_terms)
+        obs, rew, done, infos = self._v.step(np.asarray(actions, dtype=np.float64), self.with_terms)
         self._last_obs = obs
         return obs.copy(), rew, done, infos
 

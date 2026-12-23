@@ -312,8 +312,10 @@ PYBIND11_MODULE(_vecenv_cpp, m) {
         }, py::arg("seed"))
         .def("step", [](VecEnv& v, py::array_t<double, py::array::c_style | py::array::forcecast> actions, bool with_terms) {
             const int n = v.num_envs();
-            if (actions.size() != static_cast<py::ssize_t>(n) * kNAct)
-                throw std::invalid_argument("actions must have shape (n, 14)");
+            // the size alone would let a transposed (14, n) batch through and scramble joints across envs
+            if (actions.ndim() != 2 || actions.shape(0) != n || actions.shape(1) != kNAct)
+                throw std::invalid_argument("actions must have shape (" + std::to_string(n) + ", " + std::to_string(kNAct) +
+                                            "), got " + py::str(actions.attr("shape")).cast<std::string>());
             {
                 py::gil_scoped_release release;
                 v.step(actions.data());
