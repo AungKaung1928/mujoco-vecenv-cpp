@@ -486,7 +486,7 @@ upstream assets fetched; the C++ suite again under `-fsanitize=address,undefined
 
 ## Reproducing
 
-Needs a C++17 compiler, CMake ≥ 3.18, Python ≥ 3.8, and microduck-rl with its assets next to
+Needs a C++17 compiler, CMake ≥ 3.18, Python 3.10 (from 3.12 on, `sum()` in the reference environment rounds differently), and microduck-rl with its assets next to
 this repo (the Microduck meshes are CC BY-SA-NC and are not committed anywhere; its
 `fetch_assets.sh` pulls them from a pinned upstream commit).
 

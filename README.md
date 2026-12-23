@@ -45,7 +45,7 @@ flowchart LR
 
 ## Quick start
 
-Linux, C++17 compiler, CMake ≥ 3.18, Python ≥ 3.8, CPU only. Needs [microduck-rl](https://github.com/AungKaung1928/microduck-rl) next to this repo (the robot meshes are fetched by its script, never committed).
+Linux, C++17 compiler, CMake ≥ 3.18, Python 3.10 (the version CI runs), CPU only. On Python 3.12 or newer the reference environment's built-in `sum()` rounds differently, so rewards differ by up to 2.5e-14 and one equality test fails. Needs [microduck-rl](https://github.com/AungKaung1928/microduck-rl) next to this repo (the robot meshes are fetched by its script, never committed).
 
 ```bash
 git clone https://github.com/AungKaung1928/microduck-rl.git ../microduck-rl   # first time only
