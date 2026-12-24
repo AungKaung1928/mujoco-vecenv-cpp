@@ -19,7 +19,9 @@ set(VECENV_SANITIZE "" CACHE STRING "Comma list for -fsanitize=, e.g. address,un
 # rounds once where numpy rounds twice.
 add_compile_options(-Wall -Wextra -ffp-contract=off -fno-fast-math)
 if(VECENV_SANITIZE)
-  add_compile_options(-fsanitize=${VECENV_SANITIZE} -fno-omit-frame-pointer -g)
+  # -fno-sanitize-recover: UBSan otherwise prints its report and carries on, and
+  # the test binary still exits 0. With it the first report ends the process.
+  add_compile_options(-fsanitize=${VECENV_SANITIZE} -fno-sanitize-recover=all -fno-omit-frame-pointer -g)
   add_link_options(-fsanitize=${VECENV_SANITIZE})
 endif()
 
@@ -91,6 +93,16 @@ if(VECENV_BUILD_PYTHON)
   find_package(pybind11 CONFIG REQUIRED)
   pybind11_add_module(_vecenv_cpp python/bindings.cpp)
   target_link_libraries(_vecenv_cpp PRIVATE vecenv)
+  # A sanitizer module only loads with the sanitizer runtime preloaded, so it must
+  # never replace the normal one in python/vecenv_cpp: it gets its own package copy
+  # in the build folder (tests pick it with VECENV_PYTHON=<build>/python).
+  set(_module_dir "${CMAKE_CURRENT_SOURCE_DIR}/python/vecenv_cpp")
+  if(VECENV_SANITIZE)
+    set(_module_dir "${CMAKE_BINARY_DIR}/python/vecenv_cpp")
+    foreach(_f __init__.py contract.py)
+      configure_file(python/vecenv_cpp/${_f} "${_module_dir}/${_f}" COPYONLY)
+    endforeach()
+  endif()
   set_target_properties(_vecenv_cpp PROPERTIES ${_rpath_props}
-    LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/python/vecenv_cpp")
+    LIBRARY_OUTPUT_DIRECTORY "${_module_dir}")
 endif()

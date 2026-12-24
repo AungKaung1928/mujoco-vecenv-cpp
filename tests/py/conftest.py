@@ -10,7 +10,9 @@ REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
 MICRODUCK_RL = os.path.abspath(os.environ.get("MICRODUCK_RL", os.path.join(REPO, "..", "microduck-rl")))
 ASSETS = os.environ.setdefault("MICRODUCK_ASSETS", os.path.join(MICRODUCK_RL, "assets"))
 
-sys.path.insert(0, os.path.join(REPO, "python"))
+# VECENV_PYTHON: the folder holding a vecenv_cpp package built elsewhere
+# (a sanitizer build writes its module to <build>/python, see docs/RESULTS.md).
+sys.path.insert(0, os.environ.get("VECENV_PYTHON") or os.path.join(REPO, "python"))
 sys.path.insert(0, MICRODUCK_RL)
 
 

@@ -60,6 +60,8 @@ python scripts/contract_report.py   # the equality table: max abs diff 0.0, 14 s
 
 `./verify.sh` runs the same steps in order. Sanitizer builds, the PPO run and the Python API: [docs/RESULTS.md](docs/RESULTS.md#reproducing).
 
+Memory-safety check: `cmake -S . -B build-san -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_FLAGS_DEBUG="-O1 -g" -DVECENV_SANITIZE=address,undefined && cmake --build build-san -j2 && ./build-san/vecenv_tests`. On 2026-12-24 the C++ suite, three short rollouts and the Python tests ran under AddressSanitizer and UBSan with no report, and the C++ suite under ThreadSanitizer; the Python command and what this does not cover (the prebuilt MuJoCo library, one test, threads on the Python side) are in [docs/RESULTS.md](docs/RESULTS.md#reproducing).
+
 ## How it works
 
 One `mjModel` + `mjData` per environment, N environments on T threads of one process, workers released by an atomic generation counter and writing into shared buffers. A pybind11 module exposes a drop-in `VecEnv`, so microduck-rl's `ppo.py` runs unchanged. Bit equality needed numpy's pairwise mean and libm `pow` reproduced in C++; how each mismatch was found is in [docs/RESULTS.md](docs/RESULTS.md#what-had-to-be-matched-and-how-it-was-found).

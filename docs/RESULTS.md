@@ -523,6 +523,38 @@ with `TSAN_OPTIONS=suppressions=$PWD/tests/cpp/tsan.supp`. On a recent kernel TS
 abort with "unexpected memory mapping"; `setarch $(uname -m) -R ./build-san/vecenv_tests`
 disables address-space randomisation for that one process and needs no privileges.
 
+A sanitizer build stops at the first report (`-fno-sanitize-recover=all`): UBSan alone prints its
+report and carries on, so the test binary used to exit 0 with undefined behaviour on screen. Its
+Python module goes to `build-san/python/vecenv_cpp`, never over the normal one in
+`python/vecenv_cpp`, and the tests pick it up through `VECENV_PYTHON`:
+
+```bash
+cmake -S . -B build-san -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_FLAGS_DEBUG="-O1 -g" -DVECENV_SANITIZE=address,undefined
+cmake --build build-san -j2
+./build-san/vecenv_tests
+./build-san/bench_vecenv --threads 1 2 --seconds 2 --ref-seconds 1 --cooldown 0 --out /tmp/san.json
+LD_PRELOAD="$(g++ -print-file-name=libasan.so) $(g++ -print-file-name=libstdc++.so.6)" ASAN_OPTIONS=detect_leaks=0 \
+  VECENV_PYTHON=$PWD/build-san/python python -m pytest tests/py -q
+```
+
+The interpreter is not built with ASan, so the runtime is preloaded; libstdc++ is preloaded with it
+because ASan looks up `__cxa_throw` at start-up and aborts on the first C++ exception when the
+library is not loaded yet. Leak detection is off for that run only: CPython keeps memory until exit.
+
+Run on 2026-12-24 (g++ 11.4, one laptop): the C++ suite (42 cases), three short rollouts (`env`,
+`bare`, `--sustained`) and the 95 Python tests against the sanitizer module, zero AddressSanitizer
+and UBSan reports; the C++ suite under ThreadSanitizer on two pinned cores, zero reports. Two bugs
+planted in a scratch copy (a read one past a heap buffer, a signed overflow) were both reported
+through the Python path, so a clean run is not a silent one. What these runs do not cover:
+
+- `libmujoco` is the prebuilt wheel, not instrumented: a fault inside it shows only when it
+  touches memory this repo allocated.
+- The thread-start-failure test replaces `pthread_create` and is compiled out under ASan and
+  TSan (they replace it too), so that error path has run in the plain build only.
+- ThreadSanitizer saw the C++ suite only: not the Python binding, not the benchmark, and on two
+  cores, which limits the interleavings it can observe.
+- Leaks on the Python path, the PPO script, and any compiler other than g++ 11.4.
+
 Using it from microduck-rl's PPO, with `ppo.py` untouched:
 
 ```bash
