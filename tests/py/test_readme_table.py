@@ -118,7 +118,7 @@ def test_headline_sentence():
     c = _load("contract.json")
     r8 = next(r for r in _load("compare_main.json")["rows"] if r["workers"] == 8)
     with open(os.path.join(REPO, "README.md"), encoding="utf-8") as f:
-        head = " ".join(f.read().split("\n\n")[1].split())
+        head = " ".join(next(p for p in f.read().split("\n\n") if p.startswith("Threaded MuJoCo")).split())
     rc = next(r for r in _load("compare_contended.json")["rows"] if r["workers"] == 8)
     assert (f"bit for bit ({c['bit_identical']:,} / {c['observations']:,} observations), at {r8['ratio']:.2f}x the Python "
             f"env-steps/s on 8 workers ({rc['ratio']:.2f}x in a second run; the timing reference was unstable in both)") in head, head
