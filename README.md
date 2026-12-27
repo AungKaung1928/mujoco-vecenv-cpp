@@ -1,5 +1,7 @@
 # mujoco-vecenv-cpp
 
+[![ci](https://github.com/AungKaung1928/mujoco-vecenv-cpp/actions/workflows/ci.yml/badge.svg)](https://github.com/AungKaung1928/mujoco-vecenv-cpp/actions/workflows/ci.yml) [![license: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE) [![Python 3.10](https://img.shields.io/badge/python-3.10-blue)](.github/workflows/ci.yml)
+
 Threaded MuJoCo vector environment in C++ that returns the same observations, rewards and flags as the Python reference, bit for bit (6,275 / 6,275 observations), at 1.93x the Python env-steps/s on 8 workers (2.04x in a second run; the timing reference was unstable in both).
 
 ```mermaid
