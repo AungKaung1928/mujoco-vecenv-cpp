@@ -55,6 +55,7 @@ Env::Env(const EnvConfig& cfg, const mjModel* prototype, std::uint64_t seed)
       sensor_noise_(cfg.sensor_noise) {
     if (cfg_.episode_steps <= 0) throw std::invalid_argument("episode_steps must be positive");
     if (cfg_.latency < 0) throw std::invalid_argument("latency must be >= 0");
+    if (cfg_.dr && cfg_.dr_cfg.latency_lo < 0) throw std::invalid_argument("dr latency must be >= 0");
     if (cfg_.dr) dr_.emplace(model_.get(), ix_);
     mj_resetDataKeyframe(model_.get(), data_.get(), ix_.stand_key);
     mj_forward(model_.get(), data_.get());
@@ -140,6 +141,7 @@ void Env::reset(const EpisodeParams& p) {
     for (int t : p.push_at)
         if (t < 0 || t >= cfg_.episode_steps)
             throw std::invalid_argument("push step " + std::to_string(t) + " is outside the episode");
+    if (p.dr && p.dr->latency < 0) throw std::invalid_argument("dr latency must be >= 0");
     begin_episode_(p.dr);
     // The Python env only touches the state (and only runs its second
     // mj_forward) when init_noise > 0. Mirror that exactly: a second forward

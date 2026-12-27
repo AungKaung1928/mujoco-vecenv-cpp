@@ -297,4 +297,13 @@ TEST_CASE("unknown variant, bad reward string and malformed episode parameters a
     CHECK_THROWS_AS(e.reset(p), std::invalid_argument);        // lengths differ
     p.push_vel = {{0.1, 0.0}};
     CHECK_THROWS_AS(e.reset(p), std::invalid_argument);        // init_noise > 0 but no state
+    p.has_state = true;
+    p.dr = DRFactors{};
+    p.dr->latency = -1;
+    CHECK_THROWS_AS(e.reset(p), std::invalid_argument);        // negative latency
+    // Refused here, not at the draw: autoreset draws on a pool thread, where a throw ends the process.
+    EnvConfig c = th::cfg();
+    c.dr = true;
+    c.dr_cfg.latency_lo = -1;
+    CHECK_THROWS_AS(Env(c, th::proto(), 0), std::invalid_argument);
 }
