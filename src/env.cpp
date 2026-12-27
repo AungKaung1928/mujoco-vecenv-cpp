@@ -78,6 +78,12 @@ void Env::begin_episode_(const std::optional<DRFactors>& f) {
         init_noise_ = f->init_noise;
         sensor_noise_ = f->sensor_noise;
         dr_current_ = *f;
+    } else if (dr_current_) {   // the last episode was randomised, this one is not
+        dr_->restore(model_.get());
+        latency_ = cfg_.latency;
+        init_noise_ = cfg_.init_noise;
+        sensor_noise_ = cfg_.sensor_noise;
+        dr_current_.reset();
     }
     mj_resetDataKeyframe(model_.get(), data_.get(), ix_.stand_key);
     mj_forward(model_.get(), data_.get());

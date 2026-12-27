@@ -106,6 +106,38 @@ TEST_CASE("an env with DR draws a new servo gain at every reset and takes latenc
     CHECK(kps.size() == 5);
 }
 
+TEST_CASE("an episode without DR factors runs on the nominal model, not on the last episode's factors") {
+    auto c = th::cfg();
+    c.init_noise = 0.0;
+    c.n_pushes = 0;
+    Env used(c, th::proto(), 0), fresh(c, th::proto(), 0);
+    EpisodeParams with_dr;
+    const auto lo = act_param_lo(), hi = act_param_hi();
+    DRFactors f;
+    f.actuator = {hi[0], hi[1], hi[2], lo[3], lo[4]};
+    f.mass_scale = 1.15;
+    f.latency = 2;
+    f.init_noise = 0.0;
+    f.sensor_noise = true;
+    with_dr.dr = f;
+    used.reset(with_dr);
+    REQUIRE(used.latency() == 2);
+
+    for (int way = 0; way < 2; ++way) {
+        if (way == 0) used.reset(EpisodeParams{}); else { used.reset(with_dr); used.reset(); }
+        fresh.reset(EpisodeParams{});
+        CHECK_FALSE(used.dr_factors().has_value());
+        CHECK(used.latency() == 0);
+        CHECK_FALSE(used.sensor_noise());
+        CHECK(used.model()->body_mass[1] == fresh.model()->body_mass[1]);
+        CHECK(used.model()->actuator_gainprm[0] == fresh.model()->actuator_gainprm[0]);
+        const auto acts = th::actions(20);
+        const auto a = th::rollout(used, acts, 20), b = th::rollout(fresh, acts, 20);
+        CHECK(a.obs == b.obs);
+        CHECK(a.rew == b.rew);
+    }
+}
+
 TEST_CASE("each env owns its model: DR on one leaves the others and the prototype untouched") {
     const mjModel* p = th::proto();
     const double proto_mass = p->body_mass[1];

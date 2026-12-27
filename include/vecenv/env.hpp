@@ -56,7 +56,7 @@ struct EpisodeParams {
     std::array<double, kNAct> qvel{};
     std::vector<int> push_at;            // sorted control steps
     std::vector<std::array<double, 2>> push_vel;
-    std::optional<DRFactors> dr;         // applied before the keyframe reset if present
+    std::optional<DRFactors> dr;         // applied before the keyframe reset; empty = nominal model
 };
 
 struct StepInfo {
