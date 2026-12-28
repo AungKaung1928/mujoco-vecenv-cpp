@@ -225,6 +225,14 @@ std::string common_json(const Args& a, const BoxState& box) {
            ",\n  \"clean\": " + (box.warnings.empty() ? "true" : "false") + ",\n  \"load1\": " + num(box.load1);
 }
 
+// Closes the result file and says what happened to it. Returns the exit code.
+int finish(std::ofstream& f, const std::string& out) {
+    f.close();
+    if (!f) { std::fprintf(stderr, "\n  could not write %s: this run is not saved\n", out.c_str()); return 1; }
+    std::printf("\n  wrote %s\n", out.c_str());
+    return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -236,6 +244,14 @@ int main(int argc, char** argv) {
         return 2;
     }
     if (a.sustained > kMaxWorkers && !a.allow_overcommit) { std::fprintf(stderr, "refusing --sustained %d without --allow-overcommit\n", a.sustained); return 2; }
+
+    std::string out = a.out;
+    if (out.empty()) out = "runs/bench_cpp_" + a.mode + (a.tag.empty() ? "" : "_" + a.tag) + ".json";
+    // Before the measurement, which takes minutes. Append mode leaves an older result as it is.
+    if (!std::ofstream(out, std::ios::app)) {
+        std::fprintf(stderr, "cannot write %s: run from the repository root, or give --out in a directory that exists\n", out.c_str());
+        return 2;
+    }
 
     check_library_version();
     Workload w;
@@ -259,8 +275,6 @@ int main(int argc, char** argv) {
     for (const auto& s : box.warnings) std::printf("  WARNING  %s -- numbers below are contention, not capability\n", s.c_str());
     if (!box.warnings.empty()) std::printf("  Let the box idle until the load average is under 1.5 and re-run. --cooldown does the waiting.\n");
 
-    std::string out = a.out;
-    if (out.empty()) out = "runs/bench_cpp_" + a.mode + (a.tag.empty() ? "" : "_" + a.tag) + ".json";
     std::printf("\nvariant %s: nq %d nv %d nu %d, %.0f Hz physics, %d substeps per %d Hz control step\n",
                 a.variant.c_str(), static_cast<int>(w.proto->nq), static_cast<int>(w.proto->nv), static_cast<int>(w.proto->nu), 1.0 / w.proto->opt.timestep, kSubsteps, kControlHz);
     std::printf("workload: %s%s\n", a.mode.c_str(), a.mode == "env" ? (", " + std::to_string(a.envs_per_thread) + " env(s) per thread, reward " + a.reward).c_str() : "");
@@ -303,8 +317,7 @@ int main(int argc, char** argv) {
           << ",\n  \"sustained_last2\": " << num(tail2) << ",\n  \"settled\": " << (settled ? "true" : "false")
           << ",\n  \"band_windows\": " << tail_n << ",\n  \"band_low\": " << num(band_lo) << ",\n  \"band_high\": " << num(band_hi)
           << ",\n  \"decay\": " << num(decay) << "\n}\n";
-        std::printf("\n  wrote %s\n", out.c_str());
-        return 0;
+        return finish(f, out);
     }
 
     std::printf("%.0f s per configuration, %.0f s reference windows, %u cores present, %d permitted\n",
@@ -354,6 +367,5 @@ int main(int argc, char** argv) {
       << ", \"direction\": " << json_str(tr.dir) << "},\n  \"trending\": " << (trending ? "true" : "false")
       << ",\n  \"stable\": " << (stable ? "true" : "false") << ",\n  \"gate\": " << num(a.gate)
       << ",\n  \"pass\": " << (best >= a.gate ? "true" : "false") << "\n}\n";
-    std::printf("\n  wrote %s\n", out.c_str());
-    return 0;
+    return finish(f, out);
 }
