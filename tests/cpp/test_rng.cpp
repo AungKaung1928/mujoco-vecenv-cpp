@@ -46,11 +46,11 @@ TEST_CASE("integers covers the inclusive range and nothing outside it") {
 TEST_CASE("normal has the requested moments to within sampling error") {
     PCG64 r(5);
     const int n = 200000;
-    double s = 0.0, s2 = 0.0;
-    for (int i = 0; i < n; ++i) { const double x = r.normal(0.5, 2.0); s += x; s2 += x * x; }
+    double s = 0.0, s2 = 0.0, s12 = 0.0, last = 0.5;
+    for (int i = 0; i < n; ++i) { const double x = r.normal(0.5, 2.0); s += x; s2 += x * x; s12 += (x - 0.5) * (last - 0.5); last = x; }
     const double m = s / n, var = s2 / n - m * m;
     CHECK(std::fabs(m - 0.5) < 0.02);
-    CHECK(std::fabs(var - 4.0) < 0.08);
+    CHECK((std::fabs(var - 4.0) < 0.08 && std::fabs(s12 / n) < 0.05));   // neighbours are independent: the draws come in pairs
 }
 
 TEST_CASE("from_words reproduces a state exactly") {

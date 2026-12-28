@@ -3,6 +3,7 @@
 // itself lives in tests/py/test_contract.py.
 #include <cmath>
 #include <stdexcept>
+#include <utility>
 
 #include "doctest.h"
 #include "helpers.hpp"
@@ -125,7 +126,7 @@ TEST_CASE("push schedules: distinct sorted steps, both ends of [25, 225) reachab
     // The contract injects Python's drawn pushes, so this is the only check on the C++ draw.
     const auto c = th::cfg();
     Env e(c, th::proto(), 3);
-    bool sorted_distinct = true, speed_ok = true;
+    bool sorted_distinct = true, speed_ok = true, quadrant[4] = {};
     int lo_seen = 1 << 30, hi_seen = -1;
     for (int r = 0; r < 1000; ++r) {
         e.reset();
@@ -135,10 +136,11 @@ TEST_CASE("push schedules: distinct sorted steps, both ends of [25, 225) reachab
         for (const auto& v : e.push_vel()) {
             const double sp = std::hypot(v[0], v[1]);
             speed_ok = speed_ok && sp >= c.push_speed_lo - 1e-12 && sp <= c.push_speed_hi + 1e-12;
+            quadrant[(v[0] > 0.0 ? 1 : 0) + (v[1] > 0.0 ? 2 : 0)] = true;
         }
     }
     CHECK(sorted_distinct);
-    CHECK(speed_ok);
+    CHECK((speed_ok && quadrant[0] && quadrant[1] && quadrant[2] && quadrant[3]));   // from every side
     CHECK(lo_seen == 25);    // an off-by-one in the partial Fisher-Yates would make an end unreachable
     CHECK(hi_seen == 224);
 }
@@ -155,6 +157,8 @@ TEST_CASE("different seeds draw different push schedules; pushes land on the sch
     c.init_noise = 0.0;
     c.n_pushes = 1;
     Env ea(c, th::proto(), 7), eb(c, th::proto(), 7);
+    ea.reset();
+    th::rollout(ea, th::actions(250, 5), 250);   // a whole episode with its push first: the next one must push again
     ea.reset();
     EpisodeParams p;
     p.push_at = ea.push_at();
@@ -269,7 +273,12 @@ TEST_CASE("held-out variants: 48-dim observation through the strided index, same
         float o[kObsDim];
         e.observe(o);
         for (float x : o) CHECK(std::isfinite(x));
-        CHECK(e.model()->nu == kNAct);
+        // two actuators swapped by name, as after an upstream reordering, must be refused
+        const ModelPtr swapped = copy_model(e.model());
+        std::swap(swapped->name_actuatoradr[0], swapped->name_actuatoradr[1]);
+        bool refused = false;
+        try { index_model(swapped.get()); } catch (const std::runtime_error&) { refused = true; }
+        CHECK((e.model()->nu == kNAct && refused));
     }
     Env eb(th::cfg("groundcontact_backlash"), th::proto("groundcontact_backlash"), 0);
     CHECK(eb.model()->nq == 35);

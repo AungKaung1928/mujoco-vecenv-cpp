@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <set>
 #include <vector>
@@ -29,11 +30,13 @@ TEST_CASE("300 samples stay inside the declared ranges; none() is the nominal cl
     // observed min/max per factor: 5 actuator params, mass, friction, init noise
     double mn[8], mx[8];
     for (int k = 0; k < 8; ++k) { mn[k] = 1e300; mx[k] = -1e300; }
+    std::vector<std::array<double, 8>> drawn;
     for (int i = 0; i < 300; ++i) {
         const DRFactors f = sample_dr(cfg, rng);
         const double a[5] = {f.actuator.damping, f.actuator.frictionloss, f.actuator.armature, f.actuator.kp, f.actuator.forcerange};
         const double all[8] = {a[0], a[1], a[2], a[3], a[4], f.mass_scale, f.floor_friction, f.init_noise};
         for (int k = 0; k < 8; ++k) { mn[k] = std::min(mn[k], all[k]); mx[k] = std::max(mx[k], all[k]); }
+        drawn.push_back({a[0], a[1], a[2], a[3], a[4], f.mass_scale, f.floor_friction, f.init_noise});
         for (int k = 0; k < 5; ++k) { CHECK(a[k] >= lo[k]); CHECK(a[k] <= hi[k]); }
         CHECK(f.mass_scale >= 0.85); CHECK(f.mass_scale <= 1.15);
         CHECK(f.floor_friction >= 0.6); CHECK(f.floor_friction <= 1.2);
@@ -48,7 +51,16 @@ TEST_CASE("300 samples stay inside the declared ranges; none() is the nominal cl
     // checks above. 300 uniform draws cover > 98 % of a range with near certainty.
     const double rlo[8] = {lo[0], lo[1], lo[2], lo[3], lo[4], 0.85, 0.6, 0.02};
     const double rhi[8] = {hi[0], hi[1], hi[2], hi[3], hi[4], 1.15, 1.2, 0.3};
-    for (int k = 0; k < 8; ++k) CHECK(mx[k] - mn[k] > 0.9 * (rhi[k] - rlo[k]));
+    // and every factor is its own draw: correlation with the next factor (sampling error 0.06)
+    const auto corr = [&](std::size_t p, std::size_t q) {
+        double sp = 0, sq = 0, spp = 0, sqq = 0, spq = 0;
+        for (const auto& d : drawn) { sp += d[p]; sq += d[q]; spp += d[p] * d[p]; sqq += d[q] * d[q]; spq += d[p] * d[q]; }
+        const double n = static_cast<double>(drawn.size());
+        return (spq / n - sp / n * sq / n) / std::sqrt((spp / n - sp / n * sp / n) * (sqq / n - sq / n * sq / n));
+    };
+    for (int k = 0; k < 8; ++k)
+        CHECK((mx[k] - mn[k] > 0.9 * (rhi[k] - rlo[k]) &&
+               std::fabs(corr(static_cast<std::size_t>(k), static_cast<std::size_t>((k + 1) % 8))) < 0.3));
     const DRFactors f0 = sample_dr(DRConfig::none(), rng);
     CHECK(f0.actuator.kp == 0.55);
     CHECK(f0.latency == 0);
@@ -162,9 +174,21 @@ TEST_CASE("sensor noise perturbs the gyro and orientation reads but gravity stay
     float a[kObsDim], b[kObsDim];
     quiet.observe(a);
     noisy.observe(b);
-    bool differs = false;
-    for (int i = 42; i < 48; ++i) differs |= (a[i] != b[i]);
-    CHECK(differs);
+    // Spread of 4,000 reads of one state: the gyro sd (scaled by 0.25), and twice the quaternion sd for the
+    // tilt of gravity (g_x = -2 q_y and g_y = 2 q_x near upright). 10 % is 9 sigma of such an estimate.
+    const double want[5] = {0.25 * 0.005, 0.25 * 0.005, 0.25 * 0.005, 2 * 0.001, 2 * 0.001};
+    double s1[5] = {}, s2[5] = {};
+    for (int r = 0; r < 4000; ++r) {
+        float o[kObsDim];
+        noisy.observe(o);
+        for (int k = 0; k < 5; ++k) { const double x = double(o[42 + k]) - a[42 + k]; s1[k] += x; s2[k] += x * x; }
+    }
+    bool spread_ok = true;
+    for (int k = 0; k < 5; ++k) {
+        const double sd = std::sqrt(s2[k] / 4000 - (s1[k] / 4000) * (s1[k] / 4000));
+        spread_ok = spread_ok && std::fabs(sd / want[k] - 1.0) < 0.1;
+    }
+    CHECK(spread_ok);
     const double n = std::sqrt(double(b[45]) * b[45] + double(b[46]) * b[46] + double(b[47]) * b[47]);
     CHECK(std::fabs(n - 1.0) < 1e-5);
     for (int i = 0; i < 42; ++i) CHECK(a[i] == b[i]);    // noise touches only the IMU blocks
