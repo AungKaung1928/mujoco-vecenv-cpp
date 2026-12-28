@@ -3,6 +3,8 @@
 
     python scripts/contract_report.py            # -> runs/contract.json, prints markdown
 
+Exit 1, and runs/contract.json left as it is, when a difference is above the limits of tests/py/test_contract.py.
+
 Single core, ~15 s (14 s measured 2026-11-23). Nothing here is a throughput number.
 """
 import json
@@ -58,6 +60,9 @@ for r in rows:
     case = ", ".join(f"{k}={v}" for k, v in r["kw"].items()) + (", DR" if r["dr"] else "")
     print(f"| {case} | {r['seed']} | {r['pushes']} | {r['latency']} | {r['init_noise']:.3f} | "
           f"{r['obs_exact_steps']}/{r['obs_compared']} | {r['obs_max_abs_diff']:.1e} | {r['reward_max_rel_diff']:.1e} |")
+
+if not (worst_obs <= 1e-6 and worst_rew <= 1e-9 and worst_term <= 1e-12 and mismatch == 0):   # a NaN fails too
+    sys.exit("\nMISMATCH: the C++ env differs from the Python env; runs/contract.json left untouched")
 
 os.makedirs(os.path.join(REPO, "runs"), exist_ok=True)
 out = os.path.join(REPO, "runs", "contract.json")
