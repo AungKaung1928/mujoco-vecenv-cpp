@@ -45,7 +45,7 @@ per run against 3.8–4.4 h.
 | `_vecenv_cpp`, `vecenv_cpp` | `python/` | pybind11 module and the drop-in `VecEnv`; `scripts/ppo_cpp.py` runs microduck-rl's PPO on it |
 | `bench_vecenv` | `bench/bench_vecenv.cpp` | the sweep and sustained protocol of microduck-rl's `bench.py`, plus a `bare` mode for the physics alone |
 | `compare.py` | `bench/compare.py` | Python processes vs C++ threads, alternating, same hour, same box |
-| tests | `tests/cpp`, `tests/py` | 44 C++ cases (418,446 assertions), 97 Python tests; CI runs the C++ cases under ASan+UBSan and TSan too (43 there: the `pthread_create` seam test is plain-build only) |
+| tests | `tests/cpp`, `tests/py` | 44 C++ cases (418,446 assertions), 98 Python tests; CI runs the C++ cases under ASan+UBSan and TSan too (43 there: the `pthread_create` seam test is plain-build only) |
 
 4,575 lines of own C++ and Python, tests included (counted 2026-12-28; the 3,594 here before was the first
 version's). doctest is vendored (MIT). MuJoCo comes from the pip wheel: the
@@ -439,7 +439,7 @@ action stays in its own env (two NaN rewards, one NaN observation slot); N threa
 the thread budget is enforced; PCG64
 determinism, ranges and moments; the numpy summation order with a provably different input.
 
-Python (`pytest tests/py`, 97 tests, three of them for `scripts/aggregate_ppo_seeds.py`): the equality cases above at three seeds each plus two
+Python (`pytest tests/py`, 98 tests, three of them for `scripts/aggregate_ppo_seeds.py`): the equality cases above at three seeds each plus two
 DR cases at two seeds; every model field the randomiser writes, bit-identical after reset (3 variants x 2 seeds,
 nominal and DR: a +5 % force-limit error under DR passes the equality cases and fails here); every `make_config` /
 `dr_config` keyword read back at non-default values; the comparator itself (one planted finite difference in obs,
@@ -510,8 +510,10 @@ is broken on some machines; `uv venv` works the same way.
 
 The same thing from nothing, inside a container: `docker build -t mujoco-vecenv-cpp . && docker run --rm
 mujoco-vecenv-cpp` clones microduck-rl at the pinned commit, fetches the meshes, builds, and runs the
-C++ and Python tests. Image built and its default test command passed inside it on 2026-09-23
-(doctest suite plus 41 pytest cases), image size 1.05 GB.
+C++ and Python tests. Image built and its default test command passed inside it on 2026-12-29
+(44 doctest cases and 98 pytest cases), image size 1.18 GB. Correction, 2026-12-29: the Dockerfile
+still pinned microduck-rl 8a1a038, with the old v2 reward weight, after CI had moved on, so 17 of
+the 97 pytest cases failed inside the image. It now pins the commit CI uses, and a test compares the two.
 
 Sanitizer builds: `cmake -S . -B build-san -DVECENV_SANITIZE=address,undefined
 -DVECENV_BUILD_PYTHON=OFF -DVECENV_BUILD_BENCH=OFF` (or `thread`). Two things worth knowing.

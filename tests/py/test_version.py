@@ -22,3 +22,14 @@ def test_constants_match_the_python_env(cpp, py):
     assert cpp.term_weights("v2") == list(py.env.REWARD_V2.values())
     assert np.allclose(cpp.act_param_lo(), py.dr.ACT_PARAM_LO)
     assert np.allclose(cpp.act_param_hi(), py.dr.ACT_PARAM_HI)
+
+
+def test_dockerfile_and_ci_pin_the_same_microduck_rl():
+    # the image kept the old commit when CI moved on, and 17 tests failed inside it
+    import re
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[2]
+    image = re.findall(r"MICRODUCK_RL_COMMIT=([0-9a-f]{40})", (root / "Dockerfile").read_text())
+    ci = re.findall(r"ref: ([0-9a-f]{40})", (root / ".github/workflows/ci.yml").read_text())
+    assert len(image) == 1 and ci
+    assert set(ci) == set(image)

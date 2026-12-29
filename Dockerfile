@@ -15,7 +15,7 @@ WORKDIR /work
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
-ARG MICRODUCK_RL_COMMIT=8a1a03849ce0c11130e9ad38dc0bd719d0bfb147
+ARG MICRODUCK_RL_COMMIT=2bb3fef8ea904855e9f8ae73f4f6e47a52a50cbb
 RUN git clone --quiet https://github.com/AungKaung1928/microduck-rl.git /work/microduck-rl \
     && git -C /work/microduck-rl -c advice.detachedHead=false checkout --quiet ${MICRODUCK_RL_COMMIT} \
     && cd /work/microduck-rl && ./fetch_assets.sh
