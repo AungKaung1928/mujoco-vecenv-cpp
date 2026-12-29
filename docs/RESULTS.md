@@ -309,7 +309,7 @@ trained with a joint-velocity penalty 21× weaker than its Python twin. Rerunnin
 scored on the Python env with the same reward), but the in-training return50 columns
 compare two different reward functions, and the backend comparison carries this
 confound as well as the backend. Fixed in the code on 2026-11-21: `kW2` now holds −4.2e-2,
-CI pins microduck-rl 572053b, and the contract report is back to 0.0 on every v2 case
+CI pins microduck-rl 2bb3fef (that weight, and a reward sum that rounds the same on Python 3.10 and 3.12), and the contract report is back to 0.0 on every v2 case
 (`runs/contract.json` unchanged byte for byte). Not yet fixed: the three C++ runs and every
 C++ number in this section still come from the old weight; they need retraining.
 
@@ -487,7 +487,7 @@ upstream assets fetched; the C++ suite again under `-fsanitize=address,undefined
 
 ## Reproducing
 
-Needs a C++17 compiler, CMake ≥ 3.18, Python 3.10 (from 3.12 on, `sum()` in the reference environment rounds differently), and microduck-rl with its assets next to
+Needs a C++17 compiler, CMake ≥ 3.18, Python 3.10 or 3.12, and microduck-rl with its assets next to
 this repo (the Microduck meshes are CC BY-SA-NC and are not committed anywhere; its
 `fetch_assets.sh` pulls them from a pinned upstream commit).
 

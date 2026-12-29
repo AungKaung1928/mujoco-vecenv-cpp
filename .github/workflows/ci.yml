@@ -16,16 +16,19 @@ jobs:
     # Release build, C++ suite, Python suite including the equality test
     # against microduck-rl's environment at a pinned commit.
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.10", "3.12"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
         with:
           repository: AungKaung1928/microduck-rl
-          ref: 572053b02dfc8cc7199793df9797f993276dac58
+          ref: 2bb3fef8ea904855e9f8ae73f4f6e47a52a50cbb
           path: microduck-rl
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.10"
+          python-version: ${{ matrix.python }}
       - run: pip install -r requirements.txt
       - name: Microduck assets (pinned upstream commit, CC BY-SA-NC, never committed)
         run: cd microduck-rl && ./fetch_assets.sh
@@ -48,7 +51,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: AungKaung1928/microduck-rl
-          ref: 572053b02dfc8cc7199793df9797f993276dac58
+          ref: 2bb3fef8ea904855e9f8ae73f4f6e47a52a50cbb
           path: microduck-rl
       - uses: actions/setup-python@v5
         with:
