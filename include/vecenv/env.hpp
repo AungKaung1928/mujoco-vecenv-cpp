@@ -54,7 +54,7 @@ struct EpisodeParams {
     bool has_state = false;
     std::array<double, kNAct> qpos{};    // absolute values at the actuated joints, post-clip
     std::array<double, kNAct> qvel{};
-    std::vector<int> push_at;            // sorted control steps
+    std::vector<int> push_at;            // control steps, strictly increasing
     std::vector<std::array<double, 2>> push_vel;
     std::optional<DRFactors> dr;         // applied before the keyframe reset; empty = nominal model
 };

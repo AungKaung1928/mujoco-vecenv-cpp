@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
 #include <numeric>
 #include <stdexcept>
 
@@ -143,7 +144,10 @@ void Env::reset() {
 
 void Env::reset(const EpisodeParams& p) {
     if (p.push_at.size() != p.push_vel.size()) throw std::invalid_argument("push_at and push_vel differ in length");
-    if (!std::is_sorted(p.push_at.begin(), p.push_at.end())) throw std::invalid_argument("push_at must be sorted");
+    // Strictly increasing: step() applies one push per step, so a repeated step would never be
+    // reached again and would silently cancel every push after it.
+    if (std::adjacent_find(p.push_at.begin(), p.push_at.end(), std::greater_equal<int>()) != p.push_at.end())
+        throw std::invalid_argument("push_at must be sorted, with no step twice");
     for (int t : p.push_at)
         if (t < 0 || t >= cfg_.episode_steps)
             throw std::invalid_argument("push step " + std::to_string(t) + " is outside the episode");

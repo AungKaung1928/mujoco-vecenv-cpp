@@ -296,15 +296,19 @@ TEST_CASE("unknown variant, bad reward string and malformed episode parameters a
     CHECK_THROWS_AS(parse_reward("v3"), std::invalid_argument);
     Env e(th::cfg(), th::proto(), 0);
     EpisodeParams p;
+    p.has_state = true;   // without it every case below would throw for the missing state
     p.push_at = {300};
     p.push_vel = {{0.1, 0.0}};
     CHECK_THROWS_AS(e.reset(p), std::invalid_argument);        // outside the episode
     p.push_at = {50, 40};
     p.push_vel = {{0.1, 0.0}, {0.1, 0.0}};
     CHECK_THROWS_AS(e.reset(p), std::invalid_argument);        // unsorted
+    p.push_at = {50, 50};
+    CHECK_THROWS_AS(e.reset(p), std::invalid_argument);        // the same step twice
     p.push_at = {40};
     CHECK_THROWS_AS(e.reset(p), std::invalid_argument);        // lengths differ
     p.push_vel = {{0.1, 0.0}};
+    p.has_state = false;
     CHECK_THROWS_AS(e.reset(p), std::invalid_argument);        // init_noise > 0 but no state
     p.has_state = true;
     p.dr = DRFactors{};

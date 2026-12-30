@@ -97,6 +97,19 @@ TEST_CASE("apply is exact, restore is exact, nothing compounds") {
         if (g != fl) for (int k = 0; k < 3; ++k) CHECK(m->geom_friction[3 * g + k] == fric0[static_cast<std::size_t>(3 * g + k)]);
     for (int k = 0; k < 5; ++k) rz.apply(m, f);
     for (int b = 0; b < m->nbody; ++b) CHECK(m->body_mass[b] == mass0[static_cast<std::size_t>(b)] * f.mass_scale);
+    // MuJoCo gives a contact the larger friction of its two geoms and the feet stay at 1.0,
+    // so a floor factor below 1 changes the model array but not the contact.
+    for (const double factor : {0.6, 1.2}) {
+        DRFactors g = f;
+        g.floor_friction = factor;
+        rz.apply(m, g);
+        mj_resetDataKeyframe(m, e.data(), e.index().stand_key);
+        for (int k = 0; k < 50; ++k) mj_step(m, e.data());   // STAND starts just above the floor
+        bool same = true;
+        for (int c = 0; c < e.data()->ncon; ++c) same = same && e.data()->contact[c].friction[0] == std::max(1.0, factor);
+        CHECK(e.data()->ncon > 0);
+        CHECK(same);
+    }
     rz.restore(m);
     for (int b = 0; b < m->nbody; ++b) CHECK(m->body_mass[b] == mass0[static_cast<std::size_t>(b)]);
     for (int d = 0; d < m->nv; ++d) CHECK(m->dof_damping[d] == damp0[static_cast<std::size_t>(d)]);

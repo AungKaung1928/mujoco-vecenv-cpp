@@ -18,6 +18,8 @@ namespace vecenv {
 struct DRConfig {
     bool actuator = true;                 // draw the 5 servo params between the 4 fits
     double mass_lo = 0.85, mass_hi = 1.15;
+    // Factor on the floor geom only, as in dr.py. A contact takes the larger friction of its two
+    // geoms and the feet stay at 1.0, so draws below 1.0 leave the contact at 1.0.
     double friction_lo = 0.6, friction_hi = 1.2;
     int latency_lo = 0, latency_hi = 2;   // control steps, inclusive
     double init_noise_lo = 0.02, init_noise_hi = 0.3;
