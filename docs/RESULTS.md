@@ -156,6 +156,12 @@ at 1.0: two thirds of the draws. Contacts get 1.0 to 1.2, never a slippery floor
 this. The code is unchanged, because this environment has to match the Python one to the bit. No
 published training run here used DR; the DR results in microduck-rl did.
 
+**Limit, found 2026-12-31: `mj_setConst` is not called after the masses and armatures change.** MuJoCo's
+documentation asks for it. Without it the inverse weights (`body_invweight0`, `dof_invweight0`), the subtree masses
+and the mean inertia stay at their nominal values, so under DR the softness of contacts, joint limits and joint
+friction is computed for the nominal robot. microduck-rl's `dr.py` omits the call in the same way, so the equality
+test cannot show it. The code is unchanged for the same reason as above.
+
 **Threads, not processes.** The step loop has no interpreter in it, so N environments run on
 T threads of one process: no pickling, no pipes, one shared observation batch. Env i always
 runs on thread i mod T, so **the result does not depend on T**. `test_vecenv.cpp` runs the
