@@ -492,11 +492,12 @@ this repo (the Microduck meshes are CC BY-SA-NC and are not committed anywhere; 
 `fetch_assets.sh` pulls them from a pinned upstream commit).
 
 ```bash
-git clone https://github.com/AungKaung1928/microduck-rl.git ../microduck-rl
-(cd ../microduck-rl && python3 -m venv .venv && . .venv/bin/activate \
-   && pip install -r requirements.txt && ./fetch_assets.sh)
-
+# from the root of this repo
+python3 -m venv .venv && . .venv/bin/activate
 pip install -r requirements.txt            # mujoco (headers + library inside), numpy, pybind11, pytest
+git clone https://github.com/AungKaung1928/microduck-rl.git ../microduck-rl
+(cd ../microduck-rl && ./fetch_assets.sh)  # load-tests the model, so it needs the active venv
+
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j4
 ./build/vecenv_tests

@@ -50,7 +50,7 @@ flowchart LR
 Linux, C++17 compiler, CMake ≥ 3.18, Python 3.10 or 3.12 (CI runs both), CPU only. Needs [microduck-rl](https://github.com/AungKaung1928/microduck-rl) next to this repo (the robot meshes are fetched by its script, never committed).
 
 ```bash
-git clone https://github.com/AungKaung1928/microduck-rl.git ../microduck-rl   # first time only
+git clone https://github.com/AungKaung1928/microduck-rl.git   # first time only
 git clone <this repo URL>
 cd mujoco-vecenv-cpp
 python3 -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt   # first time only
