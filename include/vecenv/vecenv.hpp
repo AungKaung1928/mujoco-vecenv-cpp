@@ -61,6 +61,7 @@ public:
     const Env& env(int i) const { return *envs_[i]; }
 
     // May be called while another thread is in step(): that step finishes, the next one throws.
+    // The only call that may: reset(), env() and the arrays are not guarded against a running step.
     void close();
 
 private:

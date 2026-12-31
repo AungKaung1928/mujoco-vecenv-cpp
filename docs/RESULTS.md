@@ -8,7 +8,7 @@ Design, equality contract, throughput and PPO results behind the short [README](
 - **Threads buy a 2x constant, not scaling.** 12,327 vs 6,385 env-steps/s at 8 workers (1.93x, 2.04x contended), but efficiency at 8 is 32% under the Python-driven protocol, 45% in the pure C++ sweep, 42% for Python processes in microduck-rl's own sweep (34% under the same Python-driven protocol): the cap on this 14-core laptop is outside process isolation.
 - **Same policy, 0.70 of the training time.** Over 3 training seeds the C++-trained policies score 339.4 ± 2.3 against 348.1 ± 8.1 (Welch t −1.8, df 2.3), in 3.1–3.2 h against 3.8–4.4 h; the end-to-end gain is 1.25x–1.43x, not 2x, because the policy forward pass and update are single-threaded on the same critical path (one process at 470% CPU with 8 env threads).
 - **The seed-0 survival gap was noise.** 0.95 vs 0.73 survival held for those two policies, but three seeds span 0.87–1.00 (C++) and 0.73–1.00 (Python); and the chunk-1 step-size failure (clip fraction 0.69, KL spike to 66) reproduced on both backends, so it belongs to the configuration.
-- **Limits.** Same seed draws different pushes (C++ splitmix vs numpy SeedSequence), so backends compare statistically, never step by step; bit equality is shown on one laptop and eight CI machines, for the v1 reward only where the CPU has no AVX-512; sensor noise is not contract-tested; the bare sweep carries a TRENDING verdict from a detector that fires on this box's 5% single-thread scatter; one robot, no rendering.
+- **Limits.** Same seed draws different pushes (C++ splitmix vs numpy SeedSequence), so backends compare statistically, never step by step; bit equality is shown on one laptop and six CI processor models, for the v1 reward only where the CPU has no AVX-512; sensor noise is not contract-tested; the bare sweep carries a TRENDING verdict from a detector that fires on this box's 5% single-thread scatter; one robot, no rendering.
 
 
 [microduck-rl](https://github.com/AungKaung1928/microduck-rl) trains a balance-under-pushes
@@ -45,7 +45,7 @@ per run against 3.8–4.4 h.
 | `_vecenv_cpp`, `vecenv_cpp` | `python/` | pybind11 module and the drop-in `VecEnv`; `scripts/ppo_cpp.py` runs microduck-rl's PPO on it |
 | `bench_vecenv` | `bench/bench_vecenv.cpp` | the sweep and sustained protocol of microduck-rl's `bench.py`, plus a `bare` mode for the physics alone |
 | `compare.py` | `bench/compare.py` | Python processes vs C++ threads, alternating, same hour, same box |
-| tests | `tests/cpp`, `tests/py` | 45 C++ cases (418,452 assertions), 103 Python tests; CI runs the C++ cases under ASan+UBSan and TSan too (44 there: the `pthread_create` seam test is plain-build only) |
+| tests | `tests/cpp`, `tests/py` | 45 C++ cases (418,452 assertions), 105 Python tests; CI runs the C++ cases under ASan+UBSan and TSan too (44 there: the `pthread_create` seam test is plain-build only) |
 
 4,575 lines of own C++ and Python, tests included (counted 2026-12-28; the 3,594 here before was the first
 version's). doctest is vendored (MIT). MuJoCo comes from the pip wheel: the
@@ -124,17 +124,19 @@ step. `tests/py/test_contract.py` asserts this on every push (until 2026-12-31 i
 observations and 1e-9 on rewards), and a further test shifts one push by one step and checks the comparison notices.
 
 **The one exception: the v1 reward on CPUs with AVX-512.** Its height term is an `exp`. The Python env calls
-numpy's `exp`, the C++ env libm's, and the last bit can differ. Measured on 2026-12-31 on eight GitHub runners
-([run](https://github.com/AungKaung1928/mujoco-vecenv-cpp/actions/runs/52936249410)):
+numpy's `exp`, the C++ env libm's, and the last bit can differ. Measured on 2026-12-31 in eight GitHub jobs on six
+processor models (EPYC 7763 and Xeon 8370C came up twice; [run](https://github.com/AungKaung1928/mujoco-vecenv-cpp/actions/runs/52936249410)):
 
-| runner CPUs | machines | observations exact | max rel reward diff | max abs term diff |
+| runner CPUs | jobs | observations exact | max rel reward diff | max abs term diff |
 |---|---|---|---|---|
 | with AVX-512 | 6 | 6,275 of 6,275 on each | 3.8e-16 | 1.1e-16 |
 | without | 2 | 6,275 of 6,275 on each | 0.0 | 0.0 |
 
-The v2 reward, which the policies here are trained on, has no `exp` and is exact on all of them. So the test
-allows one rounding step (2⁻⁵²) on the v1 height term and 1e-15 relative on the v1 reward, and nothing anywhere else
-(`mismatches` in `python/vecenv_cpp/contract.py`).
+The v2 reward, which the policies here are trained on, has no `exp` and is exact in all eight jobs. So the test
+allows one rounding step (2⁻⁵³, the spacing just below 1) on the v1 height term, 11 × 2⁻⁵³ = 1.2e-15 absolute on the v1
+reward (that step, and the rounding of five additions on both sides), and nothing anywhere else (`mismatches` in
+`python/vecenv_cpp/contract.py`). Corrected the same day: the first limits were 2⁻⁵², which is two steps, and 1e-15
+relative on the reward, which one rounding step breaks where the reward is near 0.
 
 What this does **not** cover: sensor noise (Gaussian per step; the C++ draws its own, so the
 contract cases run with it off), and the draw itself (see next section).
@@ -192,6 +194,8 @@ the completion count is what makes the action and observation buffers visible wi
 rollout thread is stepping (Ctrl-C). Until 2026-12-31 a worker could see the stop flag before it did its environments,
 and `step()` then waited for it for ever. Now one mutex is held for the whole step: `close()` waits for the running
 step, and the next one raises. The speed tables were measured before this one uncontended lock per step.
+Only `close()` is meant for a second thread: `reset()`, `reseed_all()`, `env(i)` and reading the arrays are not guarded
+against a running step.
 
 **Autoreset the way `vec_env.py` does it.** When an episode ends, the observation returned is
 the new episode's first, and the ended episode's last observation is kept in `terminal_obs`.
@@ -472,7 +476,7 @@ action stays in its own env (two NaN rewards, one NaN observation slot); N threa
 the thread budget is enforced; `close()` from another thread lets the running step finish; PCG64
 determinism, ranges and moments; the numpy summation order with a provably different input.
 
-Python (`pytest tests/py`, 103 tests, three of them for `scripts/aggregate_ppo_seeds.py`): the equality cases above at three seeds each plus two
+Python (`pytest tests/py`, 105 tests, three of them for `scripts/aggregate_ppo_seeds.py`): the equality cases above at three seeds each plus two
 DR cases at two seeds; every model field the randomiser writes, bit-identical after reset (3 variants x 2 seeds,
 nominal and DR: a +5 % force-limit error under DR passes the equality cases and fails here); every `make_config` /
 `dr_config` keyword read back at non-default values; the comparator itself (one planted finite difference in obs,
@@ -498,7 +502,7 @@ upstream assets fetched; the C++ suite again under `-fsanitize=address,undefined
 - **The sweep tables carry the guard's verdict, not a clean pass.** The bare sweep is
   TRENDING by a trend detector that fires on this box's 5% single-thread scatter; the rows
   reproduced within 1% across two sweeps and are quoted on that basis.
-- **Bit equality is shown on the laptop and on eight CI machines, not everywhere.** Python's `pow` and the C++
+- **Bit equality is shown on the laptop and on the six processor models CI came up with, not everywhere.** Python's `pow` and the C++
   one are the same libm call on the same host. `exp` is not (numpy has its own), and the v1 reward shows it on
   CPUs with AVX-512. Another glibc, numpy or compiler could add a difference, and the contract test would then fail.
   On the laptop it also passes with the AVX2 and FMA code paths of glibc and numpy switched off (2026-12-31).

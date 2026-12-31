@@ -43,7 +43,9 @@ flowchart LR
 | PPO 50M, Python env | return of 500 · survival | 348.1 ± 8.1 · 0.87 ± 0.14 | same protocol |
 | PD hold-pose | return of 500 | 175.8 ± 0.2 | baseline, no learning |
 | PPO 50M wall-clock | C++ vs Python | 3.1–3.2 h vs 3.8–4.4 h, 1.25x–1.43x | per training seed, same laptop |
-| Tests | C++ · Python · CI | 45 cases / 418,452 assertions · 103 tests · ASan+UBSan and TSan | every commit, microduck-rl pinned |
+| Tests | C++ · Python · CI | 45 cases / 418,452 assertions · 105 tests · ASan+UBSan and TSan | every commit, microduck-rl pinned |
+
+The speed and wall-clock rows were measured from 2026-09-22 to 2026-10-01. On 2026-12-31 `step()` got a lock that makes `close()` safe while a step runs (f623915, one uncontended mutex per step). The speed has not been measured again since then.
 
 ## Quick start
 
