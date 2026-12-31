@@ -63,6 +63,19 @@ TEST_CASE("1, 2 and 4 threads produce identical observations, rewards, dones and
     CHECK(v4.num_threads() == 4);
 }
 
+TEST_CASE("8 envs on 8 threads equal 8 envs on 1 thread, autoreset included") {
+    // The full pool: one env per thread, more threads than a 4-core CI runner has cores.
+    const auto c = th::cfg();
+    VecEnv v1(c, 8, 100, 1), v8(c, 8, 100, 8);
+    const auto t1 = run(v1, 260, 9), t8 = run(v8, 260, 9);
+    CHECK(t1.obs == t8.obs);
+    CHECK(t1.rew == t8.rew);
+    CHECK(t1.done == t8.done);
+    CHECK(t1.term == t8.term);
+    CHECK(t1.term.size() == 8 * static_cast<std::size_t>(kObsDim));   // each env ended once
+    CHECK(v8.num_threads() == 8);
+}
+
 TEST_CASE("N threaded envs reproduce N sequential envs seeded seed+i, autoreset included") {
     const auto c = th::cfg();
     const int n = 3, steps = 260;

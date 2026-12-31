@@ -45,7 +45,7 @@ per run against 3.8–4.4 h.
 | `_vecenv_cpp`, `vecenv_cpp` | `python/` | pybind11 module and the drop-in `VecEnv`; `scripts/ppo_cpp.py` runs microduck-rl's PPO on it |
 | `bench_vecenv` | `bench/bench_vecenv.cpp` | the sweep and sustained protocol of microduck-rl's `bench.py`, plus a `bare` mode for the physics alone |
 | `compare.py` | `bench/compare.py` | Python processes vs C++ threads, alternating, same hour, same box |
-| tests | `tests/cpp`, `tests/py` | 45 C++ cases (418,452 assertions), 105 Python tests; CI runs the C++ cases under ASan+UBSan and TSan too (44 there: the `pthread_create` seam test is plain-build only) |
+| tests | `tests/cpp`, `tests/py` | 46 C++ cases (418,458 assertions), 105 Python tests; CI runs the C++ cases under ASan+UBSan and TSan too (45 there: the `pthread_create` seam test is plain-build only) |
 
 4,575 lines of own C++ and Python, tests included (counted 2026-12-28; the 3,594 here before was the first
 version's). doctest is vendored (MIT). MuJoCo comes from the pip wheel: the
@@ -180,9 +180,9 @@ test cannot show it. The code is unchanged for the same reason as above.
 **Threads, not processes.** The step loop has no interpreter in it, so N environments run on
 T threads of one process: no pickling, no pipes, one shared observation batch. Env i always
 runs on thread i mod T, so **the result does not depend on T**. `test_vecenv.cpp` runs the
-same 300 steps on 1, 2 and 4 threads and compares observations, rewards, dones and terminal
-observations with `==`, and runs the same 260 steps as three sequential `Env`s, autoreset
-included. That test is the one the TSan job in CI exists for.
+same 300 steps on 1, 2 and 4 threads, and 260 steps of 8 environments on 1 and 8, and compares
+observations, rewards, dones and terminal observations with `==`. It also runs 260 steps of three
+environments on 3 threads and as three sequential `Env`s, autoreset included. That test is the one the TSan job in CI exists for.
 
 **Generation counter, spin then block.** The caller publishes the action batch, increments an
 atomic generation and acts as worker 0; the T−1 pool threads spin on the counter for 20,000 `pause`
@@ -459,7 +459,7 @@ spread is why the ratio is quoted per stage and not as a single number.
 
 ## Tests
 
-C++ (`./build/vecenv_tests`, doctest, 45 cases, 418,452 assertions): the observation is 48 finite floats with the
+C++ (`./build/vecenv_tests`, doctest, 46 cases, 418,458 assertions): the observation is 48 finite floats with the
 float32 scale; zero action commands STAND exactly and out-of-range actions clip to the joint
 limits; projected gravity reads (0, 0, −1) upright and stays a unit vector through 120 steps of
 thrashing; `done` fires once, on step 250, as a truncation; reward equals the ordered sum of
@@ -470,7 +470,7 @@ delays the applied action by exactly `latency` steps while `prev_action` stays c
 baseline falls; the held-out variants give 48 dims through strided indices; DR ranges are the
 min/max of the four fits, samples stay inside them, apply/restore are exact, an episode without factors is nominal again, and nothing
 compounds; each env owns its model; sensor noise touches only the IMU blocks; 1, 2 and 4
-threads agree; 5 envs on 1, 2 and 3 threads agree with DR and sensor noise on; one env on any thread
+threads agree, and 1 and 8; 5 envs on 1, 2 and 3 threads agree with DR and sensor noise on; one env on any thread
 request equals a bare `Env`; a second reset is a new draw and a mid-episode reset restarts the clock; a NaN
 action stays in its own env (two NaN rewards, one NaN observation slot); N threaded envs equal N sequential ones;
 the thread budget is enforced; `close()` from another thread lets the running step finish; PCG64
