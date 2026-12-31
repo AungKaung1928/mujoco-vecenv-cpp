@@ -61,8 +61,9 @@ for r in rows:
     print(f"| {case} | {r['seed']} | {r['pushes']} | {r['latency']} | {r['init_noise']:.3f} | "
           f"{r['obs_exact_steps']}/{r['obs_compared']} | {r['obs_max_abs_diff']:.1e} | {r['reward_max_rel_diff']:.1e} |")
 
-if not (exact == steps and worst_obs == worst_rew == worst_term == 0 and mismatch == 0):   # a NaN fails too
-    sys.exit("\nMISMATCH: the C++ env differs from the Python env; runs/contract.json left untouched")
+bad = [b for r in rows for b in contract.mismatches(r)]
+if bad:
+    sys.exit(f"\nMISMATCH: {bad[:5]}: the C++ env differs from the Python env; runs/contract.json left untouched")
 
 os.makedirs(os.path.join(REPO, "runs"), exist_ok=True)
 out = os.path.join(REPO, "runs", "contract.json")

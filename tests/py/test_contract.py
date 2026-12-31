@@ -1,5 +1,5 @@
-"""C++ Env == Python MicroduckEnv, to the bit: every observation (float32), reward, reward term,
-trunk height and upright cosine (float64) must have a difference of exactly zero."""
+"""C++ Env == Python MicroduckEnv, to the bit: observations, rewards, reward terms, trunk height, upright cosine
+and flags. One term, the v1 height term, may be one rounding step off: contract.mismatches says why."""
 import pytest
 
 from vecenv_cpp import contract
@@ -7,11 +7,7 @@ from vecenv_cpp import contract
 
 def _run(py, kw, seed, dr):
     r = contract.compare_episode(py, kw, seed, dr=dr)
-    assert r["obs_exact_steps"] == r["obs_compared"], r
-    for k in ("obs_max_abs_diff", "reward_max_rel_diff", "term_max_abs_diff", "trunk_height_max_abs_diff",
-              "upright_cos_max_abs_diff"):
-        assert r[k] == 0.0, (k, r)
-    assert r["info_mismatches"] == [], r
+    assert contract.mismatches(r) == [], r
     assert r["done_py"] and r["done_cpp"]
     return r
 
@@ -175,3 +171,26 @@ def test_report_lists_a_done_mismatch(py, cpp, monkeypatch):
 def test_report_measures_trunk_height(py, cpp, monkeypatch):
     r = _perturbed(py, monkeypatch, height=1e-3)
     assert abs(r["trunk_height_max_abs_diff"] - 1e-3) < 1e-9
+
+
+@pytest.mark.parametrize("reward,shift,ok", [("v1", 2.0 ** -53, True), ("v1", 1e-12, False), ("v2", 2.0 ** -53, False)])
+def test_only_the_v1_height_term_may_be_one_rounding_step_off(py, cpp, monkeypatch, reward, shift, ok):
+    real_env = contract.Env
+
+    class Shifted:
+        def __init__(self, *a):
+            self.e = real_env(*a)
+
+        def reset(self, *a):
+            return self.e.reset(*a)
+
+        def step(self, a, terms):
+            o, r, d, i = self.e.step(a, terms)
+            i["terms"] = dict(i["terms"], height=i["terms"]["height"] + shift)
+            return o, r, d, i
+
+    kw = dict(variant="groundcontact", reward=reward)
+    assert contract.mismatches(contract.compare_episode(py, kw, 0, steps=20)) == []
+    monkeypatch.setattr(contract, "Env", Shifted)
+    bad = contract.mismatches(contract.compare_episode(py, kw, 0, steps=20))
+    assert (bad == []) == ok and all(b.startswith("term height") for b in bad), bad

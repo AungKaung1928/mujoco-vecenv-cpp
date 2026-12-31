@@ -18,6 +18,26 @@ def _worst(a, b):
     return float(np.maximum(a, b))
 
 
+# Every compared value must be equal to the last bit, with one exception. The v1 `height` term is exp(-x**2):
+# the Python env calls numpy's exp, the C++ env libm's, and on a CPU with AVX-512 numpy uses an own vector
+# version that can round the last bit the other way. exp is at most 1 there and its weight is 1.
+EXP_LIMIT = 2.0 ** -52          # absolute, on that term: one rounding step of a value near 1
+V1_REWARD_LIMIT = 1e-15         # relative, on the v1 reward, which adds that term to five others
+
+
+def mismatches(r):
+    """What of a compare_episode result breaks the contract, as text; an empty list is a match. A NaN breaks it."""
+    v1 = r["kw"].get("reward") == "v1"
+    limit = {"reward_max_rel_diff": V1_REWARD_LIMIT if v1 else 0.0, "obs_max_abs_diff": 0.0,
+             "trunk_height_max_abs_diff": 0.0, "upright_cos_max_abs_diff": 0.0}
+    bad = [f"{k} {r[k]:.2g}" for k, x in limit.items() if not r[k] <= x]
+    bad += [f"term {k} {d:.2g}" for k, d in r["terms_max_abs_diff"].items()
+            if not d <= (EXP_LIMIT if v1 and k == "height" else 0.0)]
+    if r["obs_exact_steps"] != r["obs_compared"]:
+        bad.append(f"observations exact on {r['obs_exact_steps']} of {r['obs_compared']} steps")
+    return bad + [f"info {m}" for m in r["info_mismatches"]]
+
+
 def compare_episode(py, kw, seed, steps=250, dr=False, action_seed=None):
     """`py` is a namespace with microduck-rl's env/common/dr modules.
     `kw` are MicroduckEnv keyword arguments (variant, reward, latency, ...).
@@ -37,7 +57,7 @@ def compare_episode(py, kw, seed, steps=250, dr=False, action_seed=None):
     obs_max = float(np.abs(o_py.astype(np.float64) - o_cpp.astype(np.float64)).max())
     obs_exact = int(np.array_equal(o_py, o_cpp))
     rew_rel = 0.0
-    term_abs = 0.0
+    term_abs = {}
     info_mismatch = []
     height_abs = cos_abs = 0.0
     done_py = done_cpp = None
@@ -49,7 +69,7 @@ def compare_episode(py, kw, seed, steps=250, dr=False, action_seed=None):
         obs_exact += int(np.array_equal(o1, o2))
         rew_rel = _worst(rew_rel, abs(r1 - r2) / max(abs(r1), 1e-12))
         for k, v in i1["terms"].items():
-            term_abs = _worst(term_abs, abs(v - i2["terms"][k]))
+            term_abs[k] = _worst(term_abs.get(k, 0.0), abs(v - i2["terms"][k]))
         for k in ("pushed", "fallen", "t", "truncated", "terminated"):
             if i1[k] != i2[k]:
                 info_mismatch.append((t, k, i1[k], i2[k]))
@@ -61,7 +81,8 @@ def compare_episode(py, kw, seed, steps=250, dr=False, action_seed=None):
     return {
         "kw": {k: str(v) for k, v in kw.items()}, "dr": dr, "seed": seed, "steps": steps,
         "obs_max_abs_diff": obs_max, "obs_exact_steps": obs_exact, "obs_compared": steps + 1,
-        "reward_max_rel_diff": rew_rel, "term_max_abs_diff": term_abs,
+        "reward_max_rel_diff": rew_rel, "term_max_abs_diff": float(np.max(list(term_abs.values()))),
+        "terms_max_abs_diff": term_abs,
         "trunk_height_max_abs_diff": height_abs, "upright_cos_max_abs_diff": cos_abs,
         "info_mismatches": info_mismatch, "done_py": bool(done_py), "done_cpp": bool(done_cpp),
         "pushes": [int(v) for v in pe._push_at], "latency": int(pe.latency),
