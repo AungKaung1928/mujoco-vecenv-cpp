@@ -2,7 +2,7 @@
 
 [![ci](https://github.com/AungKaung1928/mujoco-vecenv-cpp/actions/workflows/ci.yml/badge.svg)](https://github.com/AungKaung1928/mujoco-vecenv-cpp/actions/workflows/ci.yml) [![license: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE) [![Python 3.10](https://img.shields.io/badge/python-3.10-blue)](.github/workflows/ci.yml)
 
-Threaded MuJoCo vector environment in C++ that returns the same observations, rewards and flags as the Python reference, bit for bit (6,275 / 6,275 observations), at 1.93x the Python env-steps/s on 8 workers (2.04x in a second run; the timing reference was unstable in both).
+Threaded MuJoCo vector environment in C++ that returns the same observations, rewards and flags as the Python reference, bit for bit (6,275 / 6,275 observations), at 1.93x the Python env-steps/s on 8 workers (2.04x in a second run; the timing reference was unstable in both). One exception: on CPUs with AVX-512 the older v1 reward can differ in its last bits.
 
 ```mermaid
 flowchart LR
@@ -43,7 +43,7 @@ flowchart LR
 | PPO 50M, Python env | return of 500 · survival | 348.1 ± 8.1 · 0.87 ± 0.14 | same protocol |
 | PD hold-pose | return of 500 | 175.8 ± 0.2 | baseline, no learning |
 | PPO 50M wall-clock | C++ vs Python | 3.1–3.2 h vs 3.8–4.4 h, 1.25x–1.43x | per training seed, same laptop |
-| Tests | C++ · Python · CI | 45 cases / 418,452 assertions · 100 tests · ASan+UBSan and TSan | every commit, microduck-rl pinned |
+| Tests | C++ · Python · CI | 45 cases / 418,452 assertions · 103 tests · ASan+UBSan and TSan | every commit, microduck-rl pinned |
 
 ## Quick start
 

@@ -4,11 +4,11 @@ Design, equality contract, throughput and PPO results behind the short [README](
 
 **Key points**
 
-- **Bit-identical, tested on every commit.** 6,275 of 6,275 observations, every reward and every flag match across 25 episodes; it took matching numpy's pairwise `np.mean` (20,000/20,000 vs 15,831 for a sequential loop), libm `pow(x, 2.0)` instead of `x * x` (1,621 mismatches in 2,000,000), the float32 `OBS_SCALE` (0.05000000074505806) and MuJoCo's second `mj_forward` warm-start.
+- **Bit-identical, tested on every commit.** 6,275 of 6,275 observations, every reward and every flag match across 25 episodes (on CPUs with AVX-512 the v1 reward differs by up to 3.8e-16 relative, [why](#result)); it took matching numpy's pairwise `np.mean` (20,000/20,000 vs 15,831 for a sequential loop), libm `pow(x, 2.0)` instead of `x * x` (1,621 mismatches in 2,000,000), the float32 `OBS_SCALE` (0.05000000074505806) and MuJoCo's second `mj_forward` warm-start.
 - **Threads buy a 2x constant, not scaling.** 12,327 vs 6,385 env-steps/s at 8 workers (1.93x, 2.04x contended), but efficiency at 8 is 32% under the Python-driven protocol, 45% in the pure C++ sweep, 42% for Python processes in microduck-rl's own sweep (34% under the same Python-driven protocol): the cap on this 14-core laptop is outside process isolation.
 - **Same policy, 0.70 of the training time.** Over 3 training seeds the C++-trained policies score 339.4 ± 2.3 against 348.1 ± 8.1 (Welch t −1.8, df 2.3), in 3.1–3.2 h against 3.8–4.4 h; the end-to-end gain is 1.25x–1.43x, not 2x, because the policy forward pass and update are single-threaded on the same critical path (one process at 470% CPU with 8 env threads).
 - **The seed-0 survival gap was noise.** 0.95 vs 0.73 survival held for those two policies, but three seeds span 0.87–1.00 (C++) and 0.73–1.00 (Python); and the chunk-1 step-size failure (clip fraction 0.69, KL spike to 66) reproduced on both backends, so it belongs to the configuration.
-- **Limits.** Same seed draws different pushes (C++ splitmix vs numpy SeedSequence), so backends compare statistically, never step by step; bit equality is shown on one laptop and the CI runner; sensor noise is not contract-tested; the bare sweep carries a TRENDING verdict from a detector that fires on this box's 5% single-thread scatter; one robot, no rendering.
+- **Limits.** Same seed draws different pushes (C++ splitmix vs numpy SeedSequence), so backends compare statistically, never step by step; bit equality is shown on one laptop and eight CI machines, for the v1 reward only where the CPU has no AVX-512; sensor noise is not contract-tested; the bare sweep carries a TRENDING verdict from a detector that fires on this box's 5% single-thread scatter; one robot, no rendering.
 
 
 [microduck-rl](https://github.com/AungKaung1928/microduck-rl) trains a balance-under-pushes
@@ -23,7 +23,7 @@ This repo is the same environment in C++17: one `mjModel` and one `mjData` per e
 N environments on T threads of one process, a pybind11 module, and a drop-in `VecEnv` that
 runs microduck-rl's `ppo.py` unchanged. The claim that matters is not "faster". It is that
 the C++ environment produces **the same 48 numbers, the same reward and the same flags as the
-Python one, to the bit**, and that this is tested on every commit. A faster environment that
+Python one, to the bit** (one exception, the v1 reward on some CPUs, [below](#result)), and that this is tested on every commit. A faster environment that
 is not the same environment trains a different policy and proves nothing about the Python
 result it replaces.
 
@@ -45,7 +45,7 @@ per run against 3.8–4.4 h.
 | `_vecenv_cpp`, `vecenv_cpp` | `python/` | pybind11 module and the drop-in `VecEnv`; `scripts/ppo_cpp.py` runs microduck-rl's PPO on it |
 | `bench_vecenv` | `bench/bench_vecenv.cpp` | the sweep and sustained protocol of microduck-rl's `bench.py`, plus a `bare` mode for the physics alone |
 | `compare.py` | `bench/compare.py` | Python processes vs C++ threads, alternating, same hour, same box |
-| tests | `tests/cpp`, `tests/py` | 45 C++ cases (418,452 assertions), 100 Python tests; CI runs the C++ cases under ASan+UBSan and TSan too (44 there: the `pthread_create` seam test is plain-build only) |
+| tests | `tests/cpp`, `tests/py` | 45 C++ cases (418,452 assertions), 103 Python tests; CI runs the C++ cases under ASan+UBSan and TSan too (44 there: the `pthread_create` seam test is plain-build only) |
 
 4,575 lines of own C++ and Python, tests included (counted 2026-12-28; the 3,594 here before was the first
 version's). doctest is vendored (MIT). MuJoCo comes from the pip wheel: the
@@ -120,8 +120,21 @@ variants (35 and 25 qpos entries, strided joint indices), and two DR cases with 
 factors (latency 0 and 1, initial noise 0.226 and 0.264). Every observation is the same
 float32 array, every reward the same float64, every logged term identical, and `pushed`,
 `fallen`, `t`, `truncated`, `terminated`, `trunk_height` and `upright_cos` agree on every
-step. `tests/py/test_contract.py` asserts exact equality on every push (until 2026-12-31 it allowed 1e-6 on
+step. `tests/py/test_contract.py` asserts this on every push (until 2026-12-31 it allowed 1e-6 on
 observations and 1e-9 on rewards), and a further test shifts one push by one step and checks the comparison notices.
+
+**The one exception: the v1 reward on CPUs with AVX-512.** Its height term is an `exp`. The Python env calls
+numpy's `exp`, the C++ env libm's, and the last bit can differ. Measured on 2026-12-31 on eight GitHub runners
+([run](https://github.com/AungKaung1928/mujoco-vecenv-cpp/actions/runs/52936249410)):
+
+| runner CPUs | machines | observations exact | max rel reward diff | max abs term diff |
+|---|---|---|---|---|
+| with AVX-512 | 6 | 6,275 of 6,275 on each | 3.8e-16 | 1.1e-16 |
+| without | 2 | 6,275 of 6,275 on each | 0.0 | 0.0 |
+
+The v2 reward, which the policies here are trained on, has no `exp` and is exact on all of them. So the test
+allows one rounding step (2⁻⁵²) on the v1 height term and 1e-15 relative on the v1 reward, and nothing anywhere else
+(`mismatches` in `python/vecenv_cpp/contract.py`).
 
 What this does **not** cover: sensor noise (Gaussian per step; the C++ draws its own, so the
 contract cases run with it off), and the draw itself (see next section).
@@ -459,7 +472,7 @@ action stays in its own env (two NaN rewards, one NaN observation slot); N threa
 the thread budget is enforced; `close()` from another thread lets the running step finish; PCG64
 determinism, ranges and moments; the numpy summation order with a provably different input.
 
-Python (`pytest tests/py`, 100 tests, three of them for `scripts/aggregate_ppo_seeds.py`): the equality cases above at three seeds each plus two
+Python (`pytest tests/py`, 103 tests, three of them for `scripts/aggregate_ppo_seeds.py`): the equality cases above at three seeds each plus two
 DR cases at two seeds; every model field the randomiser writes, bit-identical after reset (3 variants x 2 seeds,
 nominal and DR: a +5 % force-limit error under DR passes the equality cases and fails here); every `make_config` /
 `dr_config` keyword read back at non-default values; the comparator itself (one planted finite difference in obs,
@@ -485,11 +498,10 @@ upstream assets fetched; the C++ suite again under `-fsanitize=address,undefined
 - **The sweep tables carry the guard's verdict, not a clean pass.** The bare sweep is
   TRENDING by a trend detector that fires on this box's 5% single-thread scatter; the rows
   reproduced within 1% across two sweeps and are quoted on that basis.
-- **Bit equality is shown on the laptop and on the CI runner, not everywhere.** Python's `pow` and `exp` and
-  the C++ ones are the same libm calls on the same host, which is why they agree; a runner
-  with a different glibc or a numpy built with a different SIMD `exp` could differ in the last
-  bit on the height term, and the contract test would fail there. On the laptop the test also passes with
-  the AVX2 and FMA code paths of glibc and numpy switched off (2026-12-31), which does change libm results.
+- **Bit equality is shown on the laptop and on eight CI machines, not everywhere.** Python's `pow` and the C++
+  one are the same libm call on the same host. `exp` is not (numpy has its own), and the v1 reward shows it on
+  CPUs with AVX-512. Another glibc, numpy or compiler could add a difference, and the contract test would then fail.
+  On the laptop it also passes with the AVX2 and FMA code paths of glibc and numpy switched off (2026-12-31).
 - **The draw is not replicated.** Same seed, different pushes. A training-run replay across
   backends is not available; comparisons are statistical.
 - **Sensor noise is not contract-tested**, for the same reason.
