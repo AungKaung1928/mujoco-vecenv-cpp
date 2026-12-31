@@ -1,8 +1,5 @@
-"""C++ Env == Python MicroduckEnv, to the bit where the arithmetic allows it.
-
-Tolerances: observations are float32; 1e-6 absolute is about 16 ulps at
-magnitude 1 and the expectation is exact equality, which the report script
-counts. Rewards are float64 and compared at 1e-9 relative."""
+"""C++ Env == Python MicroduckEnv, to the bit: every observation (float32), reward, reward term,
+trunk height and upright cosine (float64) must have a difference of exactly zero."""
 import pytest
 
 from vecenv_cpp import contract
@@ -10,11 +7,10 @@ from vecenv_cpp import contract
 
 def _run(py, kw, seed, dr):
     r = contract.compare_episode(py, kw, seed, dr=dr)
-    assert r["obs_max_abs_diff"] <= 1e-6, r
-    assert r["reward_max_rel_diff"] <= 1e-9, r
-    assert r["term_max_abs_diff"] <= 1e-12, r
-    assert r["trunk_height_max_abs_diff"] <= 1e-12, r
-    assert r["upright_cos_max_abs_diff"] <= 1e-12, r
+    assert r["obs_exact_steps"] == r["obs_compared"], r
+    for k in ("obs_max_abs_diff", "reward_max_rel_diff", "term_max_abs_diff", "trunk_height_max_abs_diff",
+              "upright_cos_max_abs_diff"):
+        assert r[k] == 0.0, (k, r)
     assert r["info_mismatches"] == [], r
     assert r["done_py"] and r["done_cpp"]
     return r

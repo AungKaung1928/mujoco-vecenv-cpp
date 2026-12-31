@@ -8,7 +8,7 @@ Design, equality contract, throughput and PPO results behind the short [README](
 - **Threads buy a 2x constant, not scaling.** 12,327 vs 6,385 env-steps/s at 8 workers (1.93x, 2.04x contended), but efficiency at 8 is 32% under the Python-driven protocol, 45% in the pure C++ sweep, 42% for Python processes in microduck-rl's own sweep (34% under the same Python-driven protocol): the cap on this 14-core laptop is outside process isolation.
 - **Same policy, 0.70 of the training time.** Over 3 training seeds the C++-trained policies score 339.4 ± 2.3 against 348.1 ± 8.1 (Welch t −1.8, df 2.3), in 3.1–3.2 h against 3.8–4.4 h; the end-to-end gain is 1.25x–1.43x, not 2x, because the policy forward pass and update are single-threaded on the same critical path (one process at 470% CPU with 8 env threads).
 - **The seed-0 survival gap was noise.** 0.95 vs 0.73 survival held for those two policies, but three seeds span 0.87–1.00 (C++) and 0.73–1.00 (Python); and the chunk-1 step-size failure (clip fraction 0.69, KL spike to 66) reproduced on both backends, so it belongs to the configuration.
-- **Limits.** Same seed draws different pushes (C++ splitmix vs numpy SeedSequence), so backends compare statistically, never step by step; bit equality is shown on one machine, one compiler, one libm; sensor noise is not contract-tested; the bare sweep carries a TRENDING verdict from a detector that fires on this box's 5% single-thread scatter; one robot, no rendering.
+- **Limits.** Same seed draws different pushes (C++ splitmix vs numpy SeedSequence), so backends compare statistically, never step by step; bit equality is shown on one laptop and the CI runner; sensor noise is not contract-tested; the bare sweep carries a TRENDING verdict from a detector that fires on this box's 5% single-thread scatter; one robot, no rendering.
 
 
 [microduck-rl](https://github.com/AungKaung1928/microduck-rl) trains a balance-under-pushes
@@ -120,8 +120,8 @@ variants (35 and 25 qpos entries, strided joint indices), and two DR cases with 
 factors (latency 0 and 1, initial noise 0.226 and 0.264). Every observation is the same
 float32 array, every reward the same float64, every logged term identical, and `pushed`,
 `fallen`, `t`, `truncated`, `terminated`, `trunk_height` and `upright_cos` agree on every
-step. `tests/py/test_contract.py` asserts this at 1e-6 / 1e-9 tolerances on every push, and a
-further test shifts one push by one step and checks the comparison notices.
+step. `tests/py/test_contract.py` asserts exact equality on every push (until 2026-12-31 it allowed 1e-6 on
+observations and 1e-9 on rewards), and a further test shifts one push by one step and checks the comparison notices.
 
 What this does **not** cover: sensor noise (Gaussian per step; the C++ draws its own, so the
 contract cases run with it off), and the draw itself (see next section).
@@ -483,12 +483,11 @@ upstream assets fetched; the C++ suite again under `-fsanitize=address,undefined
 - **The sweep tables carry the guard's verdict, not a clean pass.** The bare sweep is
   TRENDING by a trend detector that fires on this box's 5% single-thread scatter; the rows
   reproduced within 1% across two sweeps and are quoted on that basis.
-- **Bit equality holds on one machine, one compiler, one libm.** Python's `pow` and `exp` and
+- **Bit equality is shown on the laptop and on the CI runner, not everywhere.** Python's `pow` and `exp` and
   the C++ ones are the same libm calls on the same host, which is why they agree; a runner
   with a different glibc or a numpy built with a different SIMD `exp` could differ in the last
-  bit on the height term. The test tolerances (1e-6 on float32 observations, 1e-9 relative on
-  rewards) are set so that a last-bit libm difference passes and a real defect does not; the
-  report script counts exact matches separately so the distinction stays visible.
+  bit on the height term, and the contract test would fail there. On the laptop the test also passes with
+  the AVX2 and FMA code paths of glibc and numpy switched off (2026-12-31), which does change libm results.
 - **The draw is not replicated.** Same seed, different pushes. A training-run replay across
   backends is not available; comparisons are statistical.
 - **Sensor noise is not contract-tested**, for the same reason.
