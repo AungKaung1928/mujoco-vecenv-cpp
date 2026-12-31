@@ -21,6 +21,7 @@
 #include <atomic>
 #include <condition_variable>
 #include <cstdint>
+#include <exception>
 #include <memory>
 #include <mutex>
 #include <thread>
@@ -49,7 +50,9 @@ public:
     int num_threads() const { return threads_; }
 
     void reset();                              // every env: reset(), observe()
-    void step(const double* actions);          // n * 14, row-major
+    // n * 14, row-major. If an env throws, every thread finishes first, then the exception is
+    // rethrown here. The other envs may have taken the step, so the next call must be reset().
+    void step(const double* actions);
 
     const float* obs() const { return obs_.data(); }                 // n * 48
     const double* rewards() const { return rew_.data(); }            // n
@@ -67,6 +70,7 @@ public:
 private:
     void worker_(int tid);
     void run_env_(int i);
+    void run_share_(int tid) noexcept;   // every env of one thread; an exception goes to errors_[tid]
     void wait_generation_(std::uint64_t expected, int tid);
 
     int n_;
@@ -81,6 +85,7 @@ private:
     std::vector<double> rew_;
     std::vector<std::uint8_t> done_;
     std::vector<StepInfo> info_;
+    std::vector<std::exception_ptr> errors_;   // one per thread, so no lock
 
     std::atomic<std::uint64_t> generation_{0};
     std::atomic<int> remaining_{0};
@@ -89,7 +94,7 @@ private:
     std::condition_variable cv_;
     std::mutex step_mtx_;             // held for a whole step(); close() waits for it before stopping the workers
     std::atomic<bool> closed_{false};
-    bool started_ = false;   // set by reset(); Env::step throws before it, fatal on a pool thread
+    bool started_ = false;   // set by reset(), cleared when a step() throws
 };
 
 }  // namespace vecenv

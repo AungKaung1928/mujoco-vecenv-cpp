@@ -190,7 +190,6 @@ TEST_CASE("close from another thread lets the running step finish, and the next 
 }
 
 TEST_CASE("stepping before reset throws on the calling thread, also with worker threads") {
-    // Env::step throws before reset(); on a pool thread that exception would be std::terminate.
     const auto c = th::cfg();
     std::vector<double> a(4 * kNAct, 0.0);
     for (int threads : {1, 4}) {
@@ -198,6 +197,27 @@ TEST_CASE("stepping before reset throws on the calling thread, also with worker 
         CHECK_THROWS_AS(v.step(a.data()), std::runtime_error);
         v.reset();
         CHECK_NOTHROW(v.step(a.data()));
+    }
+}
+
+TEST_CASE("an exception in one env reaches the caller of step() from any thread, and reset() recovers") {
+    // An Env that was never reset throws in step(). Env 0 runs on the caller's thread, env 1 and 3
+    // on pool threads when there are 2 or 4 threads.
+    const auto c = th::cfg();
+    const std::vector<double> a(4 * kNAct, 0.0);
+    for (int threads : {1, 2, 4}) {
+        for (int bad : {0, 1, 3}) {
+            VecEnv v(c, 4, 100, threads);
+            v.reset();
+            v.step(a.data());
+            v.env(bad) = Env(c, th::proto(), 100 + static_cast<std::uint64_t>(bad));
+            CHECK_THROWS_WITH_AS(v.step(a.data()), doctest::Contains("freshly constructed env"), std::runtime_error);
+            // The other envs may have taken the step: the batch is mixed until the next reset().
+            CHECK_THROWS_WITH_AS(v.step(a.data()), "call reset() before step()", std::runtime_error);
+            v.reset();
+            for (int k = 0; k < 3; ++k) CHECK_NOTHROW(v.step(a.data()));
+            for (int i = 0; i < 4; ++i) CHECK(v.env(i).t() == 3);
+        }
     }
 }
 

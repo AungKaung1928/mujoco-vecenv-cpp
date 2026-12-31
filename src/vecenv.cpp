@@ -37,6 +37,7 @@ VecEnv::VecEnv(const EnvConfig& cfg, int n, std::uint64_t seed, int threads, boo
     rew_.assign(static_cast<std::size_t>(n), 0.0);
     done_.assign(static_cast<std::size_t>(n), 0);
     info_.assign(static_cast<std::size_t>(n), StepInfo{});
+    errors_.resize(static_cast<std::size_t>(threads_));
 
     // The calling thread is worker 0; threads 1..T-1 live in the pool.
     try {
@@ -88,6 +89,14 @@ void VecEnv::run_env_(int i) {
     }
 }
 
+void VecEnv::run_share_(int tid) noexcept {
+    try {
+        for (int i = tid; i < n_; i += threads_) run_env_(i);
+    } catch (...) {
+        errors_[static_cast<std::size_t>(tid)] = std::current_exception();
+    }
+}
+
 void VecEnv::wait_generation_(std::uint64_t expected, int) {
     for (int k = 0; k < kSpinIterations; ++k) {
         if (generation_.load(std::memory_order_acquire) >= expected || stop_.load(std::memory_order_acquire)) return;
@@ -105,7 +114,7 @@ void VecEnv::worker_(int tid) {
         wait_generation_(seen + 1, tid);
         if (stop_.load(std::memory_order_acquire)) return;
         seen = generation_.load(std::memory_order_acquire);
-        for (int i = tid; i < n_; i += threads_) run_env_(i);
+        run_share_(tid);
         remaining_.fetch_sub(1, std::memory_order_acq_rel);
     }
 }
@@ -115,20 +124,28 @@ void VecEnv::step(const double* actions) {
     if (closed_) throw std::runtime_error("VecEnv is closed");
     if (!started_) throw std::runtime_error("call reset() before step()");
     std::copy(actions, actions + static_cast<std::size_t>(n_) * kNAct, actions_.begin());
-    if (threads_ <= 1) {
-        for (int i = 0; i < n_; ++i) run_env_(i);
-        return;
+    if (threads_ > 1) {
+        remaining_.store(threads_ - 1, std::memory_order_release);
+        {
+            std::lock_guard<std::mutex> lk(mtx_);
+            generation_.fetch_add(1, std::memory_order_acq_rel);
+        }
+        cv_.notify_all();
     }
-    remaining_.store(threads_ - 1, std::memory_order_release);
-    {
-        std::lock_guard<std::mutex> lk(mtx_);
-        generation_.fetch_add(1, std::memory_order_acq_rel);
-    }
-    cv_.notify_all();
-    for (int i = 0; i < n_; i += threads_) run_env_(i);
+    run_share_(0);
     // The caller has nothing else to do, so it spins; the workers are the ones
     // that must not spin between steps.
     while (remaining_.load(std::memory_order_acquire) != 0) VECENV_PAUSE();
+
+    std::exception_ptr first;
+    for (auto& e : errors_) {
+        if (e && !first) first = e;
+        e = nullptr;
+    }
+    if (first) {
+        started_ = false;
+        std::rethrow_exception(first);
+    }
 }
 
 }  // namespace vecenv

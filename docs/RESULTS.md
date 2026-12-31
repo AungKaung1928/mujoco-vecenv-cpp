@@ -45,7 +45,7 @@ per run against 3.8–4.4 h.
 | `_vecenv_cpp`, `vecenv_cpp` | `python/` | pybind11 module and the drop-in `VecEnv`; `scripts/ppo_cpp.py` runs microduck-rl's PPO on it |
 | `bench_vecenv` | `bench/bench_vecenv.cpp` | the sweep and sustained protocol of microduck-rl's `bench.py`, plus a `bare` mode for the physics alone |
 | `compare.py` | `bench/compare.py` | Python processes vs C++ threads, alternating, same hour, same box |
-| tests | `tests/cpp`, `tests/py` | 46 C++ cases (418,458 assertions), 105 Python tests; CI runs the C++ cases under ASan+UBSan and TSan too (45 there: the `pthread_create` seam test is plain-build only) |
+| tests | `tests/cpp`, `tests/py` | 47 C++ cases (418,539 assertions), 105 Python tests; CI runs the C++ cases under ASan+UBSan and TSan too (46 there: the `pthread_create` seam test is plain-build only) |
 
 4,575 lines of own C++ and Python, tests included (counted 2026-12-28; the 3,594 here before was the first
 version's). doctest is vendored (MIT). MuJoCo comes from the pip wheel: the
@@ -459,7 +459,7 @@ spread is why the ratio is quoted per stage and not as a single number.
 
 ## Tests
 
-C++ (`./build/vecenv_tests`, doctest, 46 cases, 418,458 assertions): the observation is 48 finite floats with the
+C++ (`./build/vecenv_tests`, doctest, 47 cases, 418,539 assertions): the observation is 48 finite floats with the
 float32 scale; zero action commands STAND exactly and out-of-range actions clip to the joint
 limits; projected gravity reads (0, 0, −1) upright and stays a unit vector through 120 steps of
 thrashing; `done` fires once, on step 250, as a truncation; reward equals the ordered sum of
@@ -473,7 +473,8 @@ compounds; each env owns its model; sensor noise touches only the IMU blocks; 1,
 threads agree, and 1 and 8; 5 envs on 1, 2 and 3 threads agree with DR and sensor noise on; one env on any thread
 request equals a bare `Env`; a second reset is a new draw and a mid-episode reset restarts the clock; a NaN
 action stays in its own env (two NaN rewards, one NaN observation slot); N threaded envs equal N sequential ones;
-the thread budget is enforced; `close()` from another thread lets the running step finish; PCG64
+the thread budget is enforced; `close()` from another thread lets the running step finish; an exception
+in one env reaches the caller of `step()` from any thread, and `reset()` recovers; PCG64
 determinism, ranges and moments; the numpy summation order with a provably different input.
 
 Python (`pytest tests/py`, 105 tests, three of them for `scripts/aggregate_ppo_seeds.py`): the equality cases above at three seeds each plus two
