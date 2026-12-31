@@ -343,3 +343,46 @@ def test_ppo_wall_clock_copies_match_results_seconds():
     assert f"in {h(cpp)} against {h(py)}; the end-to-end gain is {r}" in res
     assert f"in about {h(cpp)}\nper run against {h(py)}." in res
     assert f"0.{round(100 * cpp0 / py0)} of" in res
+
+
+def _flat():
+    return " ".join("\n".join(_results()).split())
+
+
+def test_results_two_comparison_runs():
+    """docs/RESULTS.md: how far the contended rerun is from the main one, row by row (it once said within 10%)."""
+    main, second = ({r["workers"]: r for r in _load(f"compare_{n}.json")["rows"]} for n in ("main", "contended"))
+    up = {k: {w: f"{100 * (second[w][k] / main[w][k] - 1):.0f}%" for w in (2, 4, 8)} for k in ("python", "cpp")}
+    a, b = ({w: f"{x[w]['ratio']:.2f}x" for w in (2, 4, 8)} for x in (main, second))
+    p, c = up["python"], up["cpp"]
+    text = _flat()
+    for want in (
+        f"gave 8 workers {second[8]['python']:,.0f} vs {second[8]['cpp']:,.0f}, a {b[8]} ratio.",
+        f"at 8 workers (Python +{p[8]}, C++ +{c[8]} in this one) but not at 2 and 4, where the Python rows are {p[2]} and "
+        f"{p[4]} higher and the C++ rows {c[2]} and {c[4]}: the ratio moves from {a[2]} to {b[2]} at 2 workers, "
+        f"from {a[4]} to {b[4]} at 4 and from {a[8]} to {b[8]} at 8.",
+        f"the ratio was {a[8]} and {b[8]} at 8 workers and moved between {min(a[2], a[4], b[2], b[4])} and "
+        f"{max(a[2], a[4], b[2], b[4])} at 2 and 4",
+        f"(scatter up to {100 * _load('compare_main.json')['worst_ref_drift']:.0f}% between windows)",
+    ):
+        assert want in text, want
+
+
+def test_results_sweep_prose():
+    """docs/RESULTS.md: the sentences under the env, bare and sustained tables."""
+    env, bare, warm = (_load(f"bench_cpp_{n}.json") for n in ("env_main", "bare_main", "bare_chained"))
+    s = _load("bench_cpp_sustained.json")
+    r, last = s["rates"], sum(s["rates"][-3:]) / 3
+    text = _flat()
+    for want in (
+        f"{100 * env['rows'][-1]['efficiency']:.0f}% at 8 threads is the same figure",
+        f"rose {100 * bare['ref_trend']['span']:.1f}% across three consecutive windows",
+        " / ".join(f"{x['env_steps_per_s']:,.0f}" for x in warm["rows"]) + " (`runs/bench_cpp_bare_chained.json`): "
+        f"{100 * (1 - warm['rows'][-1]['env_steps_per_s'] / bare['rows'][-1]['env_steps_per_s']):.0f}% down at 8 threads",
+        f"({100 * bare['rows'][-1]['efficiency']:.0f}% against {100 * env['rows'][-1]['efficiency']:.0f}% at 8 threads)",
+        f"The 1-thread bare row ({bare['baseline']:,.0f}) sits *below* the 1-thread env row ({env['baseline']:,.0f})",
+        f"and {r[-1]:,.0f} at the end. Plateau over the last six windows **{min(r[-6:]):,.0f} to {max(r[-6:]):,.0f}, "
+        f"a {100 * (max(r[-6:]) / min(r[-6:]) - 1):.0f}% band**; last three windows average {last:,.0f}, "
+        f"{100 * (1 - last / max(r)):.0f}% under the peak.",
+    ):
+        assert want in text, want

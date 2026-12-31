@@ -45,7 +45,7 @@ per run against 3.8–4.4 h.
 | `_vecenv_cpp`, `vecenv_cpp` | `python/` | pybind11 module and the drop-in `VecEnv`; `scripts/ppo_cpp.py` runs microduck-rl's PPO on it |
 | `bench_vecenv` | `bench/bench_vecenv.cpp` | the sweep and sustained protocol of microduck-rl's `bench.py`, plus a `bare` mode for the physics alone |
 | `compare.py` | `bench/compare.py` | Python processes vs C++ threads, alternating, same hour, same box |
-| tests | `tests/cpp`, `tests/py` | 45 C++ cases (418,452 assertions), 98 Python tests; CI runs the C++ cases under ASan+UBSan and TSan too (44 there: the `pthread_create` seam test is plain-build only) |
+| tests | `tests/cpp`, `tests/py` | 45 C++ cases (418,452 assertions), 100 Python tests; CI runs the C++ cases under ASan+UBSan and TSan too (44 there: the `pthread_create` seam test is plain-build only) |
 
 4,575 lines of own C++ and Python, tests included (counted 2026-12-28; the 3,594 here before was the first
 version's). doctest is vendored (MIT). MuJoCo comes from the pip wheel: the
@@ -243,7 +243,7 @@ TRENDING: the single-thread reference rose 4.4% across three consecutive windows
 with nothing else running, so the trend detector, written for the Python repo's steadier
 process reference, fires on scatter here. The rows are quoted with that verdict attached,
 not hidden. And a third sweep started right after the second, on a warm package, read
-5,340 / 10,496 / 18,909 / 24,384 (`runs/bench_cpp_bare_chained.json`): 10% down at 8 threads,
+5,340 / 10,496 / 18,910 / 24,384 (`runs/bench_cpp_bare_chained.json`): 10% down at 8 threads,
 which is the chained-benchmark effect microduck-rl documented, reproduced in C++.
 
 The bare rows scale better than the env rows (62% against 45% at 8 threads) because the
@@ -285,8 +285,10 @@ either implementation. Budget on the low end of the band.
 
 A first run of the same command, started while the 1-min load was still 3.06 from the
 sustained test (`runs/compare_contended.json`), gave 8 workers 6,668 vs 13,612, a 2.04x
-ratio. The multi-worker rows of the two runs agree within 10% and the ratio at 8 is 1.9x to
-2.0x either way. Both runs were marked UNSTABLE by the single-process Python reference
+ratio. The two runs agree at 8 workers (Python +4%, C++ +10% in this one) but not at 2 and 4, where
+the Python rows are 26% and 36% higher and the C++ rows 8% and 12%: the ratio moves from 2.14x to 1.84x
+at 2 workers, from 2.43x to 2.01x at 4 and from 1.93x to 2.04x at 8. (Corrected 2026-12-31: this said
+that all multi-worker rows agree within 10%.) Both runs were marked UNSTABLE by the single-process Python reference
 (scatter up to 39% between windows): one forked worker behind a pipe has a jittery
 round-trip that the reference guard, designed for bare `mj_step`, reads as a moving machine.
 The guard's verdict is recorded in both JSONs.
@@ -457,7 +459,7 @@ action stays in its own env (two NaN rewards, one NaN observation slot); N threa
 the thread budget is enforced; `close()` from another thread lets the running step finish; PCG64
 determinism, ranges and moments; the numpy summation order with a provably different input.
 
-Python (`pytest tests/py`, 98 tests, three of them for `scripts/aggregate_ppo_seeds.py`): the equality cases above at three seeds each plus two
+Python (`pytest tests/py`, 100 tests, three of them for `scripts/aggregate_ppo_seeds.py`): the equality cases above at three seeds each plus two
 DR cases at two seeds; every model field the randomiser writes, bit-identical after reset (3 variants x 2 seeds,
 nominal and DR: a +5 % force-limit error under DR passes the equality cases and fails here); every `make_config` /
 `dr_config` keyword read back at non-default values; the comparator itself (one planted finite difference in obs,
@@ -478,8 +480,8 @@ upstream assets fetched; the C++ suite again under `-fsanitize=address,undefined
 
 - **2x is a constant factor on one laptop.** The Python-vs-C++ ratio was measured on one
   14-core machine in one evening, with the single-process reference flagged unstable both
-  times; the multi-worker rows reproduced within 10% across two runs, and that is the whole
-  evidence. It says nothing about a machine with more cores or a steadier power budget.
+  times; over two runs the ratio was 1.93x and 2.04x at 8 workers and moved between 1.84x and 2.43x at 2
+  and 4, and that is the whole evidence. It says nothing about a machine with more cores or a steadier power budget.
 - **The sweep tables carry the guard's verdict, not a clean pass.** The bare sweep is
   TRENDING by a trend detector that fires on this box's 5% single-thread scatter; the rows
   reproduced within 1% across two sweeps and are quoted on that basis.
