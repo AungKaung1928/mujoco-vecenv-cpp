@@ -3,10 +3,14 @@
 #include <algorithm>
 #include <atomic>
 #include <cerrno>
+#include <chrono>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
+#include <cstdlib>
 #include <stdexcept>
 #include <system_error>
+#include <thread>
 #include <vector>
 
 #include <dlfcn.h>
@@ -136,6 +140,40 @@ TEST_CASE("close is idempotent and stepping a closed VecEnv throws") {
     v.close();
     std::vector<double> a(2 * kNAct, 0.0);
     CHECK_THROWS_AS(v.step(a.data()), std::runtime_error);
+}
+
+TEST_CASE("close from another thread lets the running step finish, and the next step throws") {
+    // Python can do this: step() releases the GIL, so Ctrl-C in the main thread can close the
+    // VecEnv under a rollout thread. A worker that saw the stop flag before its envs left the
+    // caller waiting for it for ever.
+    const auto c = th::cfg();
+    const std::vector<double> a(2 * kNAct, 0.0);
+    for (int trial = 0; trial < 8; ++trial) {
+        VecEnv v(c, 2, 0, 2);
+        v.reset();
+        std::atomic<bool> about_to_step{false}, threw{false};
+        std::thread rollout([&] {
+            try {
+                v.step(a.data());
+                // The policy thinks: longer than the workers spin, so they block and need tens of
+                // microseconds to wake up. close() lands inside that time.
+                std::this_thread::sleep_for(std::chrono::milliseconds(5));
+                about_to_step = true;
+                while (true) v.step(a.data());
+            } catch (const std::runtime_error&) { threw = true; }
+        });
+        while (!about_to_step) {}
+        const auto until = std::chrono::steady_clock::now() + std::chrono::microseconds(trial);
+        while (std::chrono::steady_clock::now() < until) {}
+        v.close();
+        for (int ms = 0; ms < 5000 && !threw; ++ms) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        if (!threw) {   // the thread cannot be joined: end the run instead of hanging it
+            std::fprintf(stderr, "step() still waiting 5 s after close(), trial %d\n", trial);
+            std::_Exit(1);
+        }
+        rollout.join();
+    }
+    CHECK(true);
 }
 
 TEST_CASE("stepping before reset throws on the calling thread, also with worker threads") {

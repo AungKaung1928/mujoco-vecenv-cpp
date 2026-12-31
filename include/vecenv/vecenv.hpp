@@ -60,6 +60,7 @@ public:
     Env& env(int i) { return *envs_[i]; }
     const Env& env(int i) const { return *envs_[i]; }
 
+    // May be called while another thread is in step(): that step finishes, the next one throws.
     void close();
 
 private:
@@ -85,7 +86,8 @@ private:
     std::atomic<bool> stop_{false};
     std::mutex mtx_;
     std::condition_variable cv_;
-    bool closed_ = false;
+    std::mutex step_mtx_;             // held for a whole step(); close() waits for it before stopping the workers
+    std::atomic<bool> closed_{false};
     bool started_ = false;   // set by reset(); Env::step throws before it, fatal on a pool thread
 };
 

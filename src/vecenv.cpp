@@ -50,8 +50,8 @@ VecEnv::VecEnv(const EnvConfig& cfg, int n, std::uint64_t seed, int threads, boo
 VecEnv::~VecEnv() { close(); }
 
 void VecEnv::close() {
-    if (closed_) return;
-    closed_ = true;
+    if (closed_.exchange(true)) return;   // before the lock: a caller that steps in a loop would keep taking it
+    std::lock_guard<std::mutex> step_lk(step_mtx_);
     {
         std::lock_guard<std::mutex> lk(mtx_);
         stop_.store(true, std::memory_order_release);
@@ -111,6 +111,7 @@ void VecEnv::worker_(int tid) {
 }
 
 void VecEnv::step(const double* actions) {
+    std::lock_guard<std::mutex> step_lk(step_mtx_);
     if (closed_) throw std::runtime_error("VecEnv is closed");
     if (!started_) throw std::runtime_error("call reset() before step()");
     std::copy(actions, actions + static_cast<std::size_t>(n_) * kNAct, actions_.begin());
