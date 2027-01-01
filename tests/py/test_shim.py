@@ -67,6 +67,13 @@ def test_reset_with_seed_replays_and_bare_reset_returns_the_current_obs(cpp, py)
         assert all(np.array_equal(p, q) for p, q in zip(t1, t2))
         cur = v.step(a[0])[0]
         assert np.array_equal(v.reset(), cur)
+        # a step() that raised leaves the batch without a valid episode, like a core that was never reset
+        v._v = cpp._CVecEnv(cpp.make_config(), 2, 5)
+        with pytest.raises(RuntimeError, match="call reset"):
+            v.step(a[0])
+        o3 = v.reset()
+        assert np.array_equal(o3, v._v.obs()) and not np.array_equal(o3, cur)
+        v.step(a[0])
 
 
 def test_accepts_microduck_rl_domain_randomizer_and_refuses_bad_kwargs(cpp, py):

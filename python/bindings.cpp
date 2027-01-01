@@ -303,6 +303,7 @@ PYBIND11_MODULE(_vecenv_cpp, m) {
             py::arg("allow_overcommit") = false)
         .def_property_readonly("num_envs", &VecEnv::num_envs)
         .def_property_readonly("num_threads", &VecEnv::num_threads)
+        .def_property_readonly("needs_reset", &VecEnv::needs_reset)
         .def("reset", [](VecEnv& v) {
             v.reset();
             return obs_array(v.obs(), v.num_envs());

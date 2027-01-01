@@ -127,9 +127,10 @@ class VecEnv:
         return self._v.num_threads
 
     def reset(self, seed=None):
-        if seed is None:
+        if seed is None and not self._v.needs_reset:   # after a step() that raised, a bare reset() restarts
             return self._last_obs.copy()
-        self._v.reseed_all(int(seed))
+        if seed is not None:
+            self._v.reseed_all(int(seed))
         self._last_obs = self._v.reset()
         return self._last_obs.copy()
 

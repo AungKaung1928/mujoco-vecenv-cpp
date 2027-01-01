@@ -48,6 +48,7 @@ public:
 
     int num_envs() const { return n_; }
     int num_threads() const { return threads_; }
+    bool needs_reset() const { return !started_; }   // before the first reset(), and after a step() that threw
 
     void reset();                              // every env: reset(), observe()
     // n * 14, row-major. If an env throws, every thread finishes first, then the exception is
