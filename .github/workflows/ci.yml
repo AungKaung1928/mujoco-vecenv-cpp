@@ -20,13 +20,13 @@ jobs:
       matrix:
         python: ["3.10", "3.12"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
         with:
           repository: AungKaung1928/microduck-rl
           ref: 2bb3fef8ea904855e9f8ae73f4f6e47a52a50cbb
           path: microduck-rl
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
       - run: pip install -r requirements.txt
@@ -47,13 +47,13 @@ jobs:
       matrix:
         sanitize: ["address,undefined", "thread"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
         with:
           repository: AungKaung1928/microduck-rl
           ref: 2bb3fef8ea904855e9f8ae73f4f6e47a52a50cbb
           path: microduck-rl
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.10"
       - run: pip install mujoco==3.12.0 numpy==2.2.6
