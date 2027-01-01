@@ -6,9 +6,9 @@ Design, equality contract, throughput and PPO results behind the short [README](
 
 - **Bit-identical, tested on every commit.** 6,275 of 6,275 observations, every reward and every flag match across 25 episodes (on CPUs with AVX-512 the v1 reward differs by up to 3.8e-16 relative, [why](#result)); it took matching numpy's pairwise `np.mean` (20,000/20,000 vs 15,831 for a sequential loop), libm `pow(x, 2.0)` instead of `x * x` (1,621 mismatches in 2,000,000), the float32 `OBS_SCALE` (0.05000000074505806) and MuJoCo's second `mj_forward` warm-start.
 - **Threads buy a 2x constant, not scaling.** 12,327 vs 6,385 env-steps/s at 8 workers (1.93x, 2.04x contended), but efficiency at 8 is 32% under the Python-driven protocol, 45% in the pure C++ sweep, 42% for Python processes in microduck-rl's own sweep (34% under the same Python-driven protocol): the cap on this 14-core laptop is outside process isolation.
-- **Same policy, 0.70 of the training time.** Over 3 training seeds the C++-trained policies score 339.4 ± 2.3 against 348.1 ± 8.1 (Welch t −1.8, df 2.3), in 3.1–3.2 h against 3.8–4.4 h; the end-to-end gain is 1.25x–1.43x, not 2x, because the policy forward pass and update are single-threaded on the same critical path (one process at 470% CPU with 8 env threads).
+- **No score difference shown, 0.70 to 0.80 of the training time.** Over 3 training seeds the C++-trained policies score 339.4 ± 2.3 against 348.1 ± 8.1 (Welch t −1.8, df 2.3), in 3.1–3.2 h against 3.8–4.4 h. The C++ runs trained with a 21x weaker joint-velocity penalty ([correction](#ppo-on-the-c-env--measured-2026-09-2930)), so this compares two rewards as well as two backends. The end-to-end gain is 1.25x–1.43x, not 2x, because the policy forward pass and update are single-threaded on the same critical path (one process at 470% CPU with 8 env threads).
 - **The seed-0 survival gap was noise.** 0.95 vs 0.73 survival held for those two policies, but three seeds span 0.87–1.00 (C++) and 0.73–1.00 (Python); and the chunk-1 step-size failure (clip fraction 0.69, KL spike to 66) reproduced on both backends, so it belongs to the configuration.
-- **Limits.** Same seed draws different pushes (C++ splitmix vs numpy SeedSequence), so backends compare statistically, never step by step; bit equality is shown on one laptop and six CI processor models, for the v1 reward only where the CPU has no AVX-512; sensor noise is not contract-tested; the bare sweep carries a TRENDING verdict from a detector that fires on this box's 5% single-thread scatter; one robot, no rendering.
+- **Limits.** Same seed draws different pushes (C++ splitmix vs numpy SeedSequence), so backends compare statistically, never step by step; bit equality is shown on one laptop and six CI processor models, for the v1 reward only where the CPU has no AVX-512; sensor noise is not contract-tested; the bare sweep carries a TRENDING verdict from a detector that fires on this box's 5% single-thread scatter; the three C++ PPO runs used an older reward weight and were not repeated; one robot, no rendering.
 
 
 [microduck-rl](https://github.com/AungKaung1928/microduck-rl) trains a balance-under-pushes
@@ -31,7 +31,7 @@ Everything here is measured. The equality table and the throughput tables carry 
 benchmark's own stability verdicts next to them. The full 50M-step PPO run on this backend is
 measured too, over three training seeds per backend: the policies it trains score 339.4 ± 2.3
 of 500 on the Python env, against 348.1 ± 8.1 for the policies trained there, in about 3.1–3.2 h
-per run against 3.8–4.4 h.
+per run against 3.8–4.4 h. The C++ runs are older than the reward fix of 2026-11-21 ([correction](#ppo-on-the-c-env--measured-2026-09-2930)).
 
 ## What is in the box
 
@@ -132,7 +132,7 @@ processor models (EPYC 7763 and Xeon 8370C came up twice; [run](https://github.c
 | with AVX-512 | 6 | 6,275 of 6,275 on each | 3.8e-16 | 1.1e-16 |
 | without | 2 | 6,275 of 6,275 on each | 0.0 | 0.0 |
 
-The v2 reward, which the policies here are trained on, has no `exp` and is exact in all eight jobs. So the test
+The v2 reward, which the policies here are trained on (the C++ runs with an older weight), has no `exp` and is exact in all eight jobs. So the test
 allows one rounding step (2⁻⁵³, the spacing just below 1) on the v1 height term, 11 × 2⁻⁵³ = 1.2e-15 absolute on the v1
 reward (that step, and the rounding of five additions on both sides), and nothing anywhere else (`mismatches` in
 `python/vecenv_cpp/contract.py`). Corrected the same day: the first limits were 2⁻⁵², which is two steps, and 1e-15
@@ -233,7 +233,7 @@ within 1.3%, **stable**.
 
 `nice -n 10 ./build/bench_vecenv --threads 1 2 4 8 --seconds 20 --ref-seconds 10 --tag main`
 
-45% at 8 threads is the same figure the Python vector env reached with 8 processes on this
+45% at 8 threads is close to what the Python vector env reached with 8 processes on this
 model (42%). Process isolation was not the loss; whatever caps this machine at 8 workers caps
 threads in one address space the same way. The `groundcontact` model has five times the
 floor-collidable geoms of `walk`, and the CPU is a Core Ultra 5 225H with 4 performance, 8

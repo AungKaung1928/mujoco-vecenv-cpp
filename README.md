@@ -39,8 +39,8 @@ flowchart LR
 | C++ sweep, `env` mode | env-steps/s, 1 → 8 threads | 5,639 → 20,287, 3.60x, 45% efficiency | `groundcontact`, reward v2, stable reference |
 | C++ sweep, `bare` mode | env-steps/s, 1 → 8 threads | 5,404 → 27,011, 5.00x, 62% efficiency | 10 × `mj_step`, TRENDING verdict, rows reproduced within 1% |
 | C++ sustained, 8 threads | plateau band | 13,329–16,238 (22% band), peak 20,829 | 18 × 20 s windows, `env` mode |
-| PPO 50M, C++ env | return of 500 · survival | 339.4 ± 2.3 · 0.94 ± 0.06 | 3 training seeds, evaluated on the Python env, 100 episodes × 5 eval seeds |
-| PPO 50M, Python env | return of 500 · survival | 348.1 ± 8.1 · 0.87 ± 0.14 | same protocol |
+| PPO 50M, C++ env | return of 500 · survival | 339.4 ± 2.3 · 0.94 ± 0.06 | 3 training seeds, evaluated on the Python env, 100 episodes × 5 eval seeds; trained with an older v2 reward, its joint-velocity penalty was 21x weaker ([correction](docs/RESULTS.md#ppo-on-the-c-env--measured-2026-09-2930)) |
+| PPO 50M, Python env | return of 500 · survival | 348.1 ± 8.1 · 0.87 ± 0.14 | same protocol, current v2 reward |
 | PD hold-pose | return of 500 | 175.8 ± 0.2 | baseline, no learning |
 | PPO 50M wall-clock | C++ vs Python | 3.1–3.2 h vs 3.8–4.4 h, 1.25x–1.43x | per training seed, same laptop |
 | Tests | C++ · Python · CI | 47 cases / 418,539 assertions · 105 tests · ASan+UBSan and TSan | every commit, microduck-rl pinned |

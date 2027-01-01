@@ -5,6 +5,7 @@ sustained run (runs/bench_cpp_*.json), and the PPO / PD return and survival rows
 (runs/ppo_backend_seeds.json)."""
 import json
 import os
+import re
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 
@@ -35,6 +36,10 @@ def test_ppo_rows():
         want = (f"{x['return_mean']['mean']:.1f} ± {x['return_mean']['sd']:.1f} · "
                 f"{x['survival_mean']['mean']:.2f} ± {x['survival_mean']['sd']:.2f}")
         assert want in _row(label), (label, want)
+    # the published C++ runs are older than the reward fix; the row must say so until they are repeated
+    doc = open(os.path.join(REPO, "docs", "RESULTS.md"), encoding="utf-8").read()
+    old, new = (float(re.search(pat, doc).group(1)) for pat in (r"weight as −(2\.0e-3)", r"raised it to −(4\.2e-2)"))
+    assert f"{new / old:.0f}x weaker" in _row("PPO 50M, C++ env") and f"{new / old:.0f}x weaker" in doc
 
 
 def test_pd_row():
@@ -340,7 +345,7 @@ def test_ppo_wall_clock_copies_match_results_seconds():
     ratios = [p / c for p, c in zip(py, cpp)]
     r = f"{min(ratios):.2f}x–{max(ratios):.2f}x"
     assert f"{h(cpp)} vs {h(py)}, {r}" in readme
-    assert f"in {h(cpp)} against {h(py)}; the end-to-end gain is {r}" in res
+    assert f"in {h(cpp)} against {h(py)}. The C++ runs" in res and f"The end-to-end gain is {r}" in res
     assert f"in about {h(cpp)}\nper run against {h(py)}." in res
     assert f"0.{round(100 * cpp0 / py0)} of" in res
 
@@ -375,7 +380,7 @@ def test_results_sweep_prose():
     r, last = s["rates"], sum(s["rates"][-3:]) / 3
     text = _flat()
     for want in (
-        f"{100 * env['rows'][-1]['efficiency']:.0f}% at 8 threads is the same figure",
+        f"{100 * env['rows'][-1]['efficiency']:.0f}% at 8 threads is close to what the Python",
         f"rose {100 * bare['ref_trend']['span']:.1f}% across three consecutive windows",
         " / ".join(f"{x['env_steps_per_s']:,.0f}" for x in warm["rows"]) + " (`runs/bench_cpp_bare_chained.json`): "
         f"{100 * (1 - warm['rows'][-1]['env_steps_per_s'] / bare['rows'][-1]['env_steps_per_s']):.0f}% down at 8 threads",
