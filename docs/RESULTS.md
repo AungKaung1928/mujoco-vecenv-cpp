@@ -45,7 +45,8 @@ per run against 3.8–4.4 h. The C++ runs are older than the reward fix of 2026-
 | `_vecenv_cpp`, `vecenv_cpp` | `python/` | pybind11 module and the drop-in `VecEnv`; `scripts/ppo_cpp.py` runs microduck-rl's PPO on it |
 | `bench_vecenv` | `bench/bench_vecenv.cpp` | the sweep and sustained protocol of microduck-rl's `bench.py`, plus a `bare` mode for the physics alone |
 | `compare.py` | `bench/compare.py` | Python processes vs C++ threads, alternating, same hour, same box |
-| tests | `tests/cpp`, `tests/py` | 47 C++ cases (418,539 assertions), 105 Python tests; CI runs the C++ cases under ASan+UBSan and TSan too (46 there: the `pthread_create` seam test is plain-build only) |
+| `ab.py` | `bench/ab.py` | two builds of `bench_vecenv` alternated window by window: did a change cost speed |
+| tests | `tests/cpp`, `tests/py` | 47 C++ cases (418,539 assertions), 106 Python tests; CI runs the C++ cases under ASan+UBSan and TSan too (46 there: the `pthread_create` seam test is plain-build only) |
 
 4,575 lines of own C++ and Python, tests included (counted 2026-12-28; the 3,594 here before was the first
 version's). doctest is vendored (MIT). MuJoCo comes from the pip wheel: the
@@ -193,7 +194,7 @@ the completion count is what makes the action and observation buffers visible wi
 **Closing under a running step.** `step()` releases the GIL, so in Python the main thread can call `close()` while a
 rollout thread is stepping (Ctrl-C). Until 2026-12-31 a worker could see the stop flag before it did its environments,
 and `step()` then waited for it for ever. Now one mutex is held for the whole step: `close()` waits for the running
-step, and the next one raises. The speed tables were measured before this one uncontended lock per step.
+step, and the next one raises. The speed tables were measured before this one uncontended lock per step. Its cost was measured on 2027-01-01 with `bench/ab.py`: two builds alternated window by window, 18 pairs of 10 s windows per thread count, median of new / old speed with its 95 % interval. Lock and exception path together (ed4456d against 0a6f0fa): 1.006 (0.987 to 1.042) on 1 thread, 1.004 (0.985 to 1.066) on 2, 0.992 (0.906 to 1.033) on 4. The exception path alone was not measured separately. Every interval contains 1, so no difference is shown, and a cost inside the intervals cannot be excluded. The laptop was not fully idle: 4 of the 108 windows started while another program used 35 to 98 % of one core. Work of other programs was also known for the time of the first five pairs; they were marked by time before the ratios were read, and without them every interval still contains 1. 8 threads were not repeated (`runs/ab_lock_and_errors.json`).
 Only `close()` is meant for a second thread: `reset()`, `reseed_all()`, `env(i)` and reading the arrays are not guarded
 against a running step.
 
@@ -477,7 +478,7 @@ the thread budget is enforced; `close()` from another thread lets the running st
 in one env reaches the caller of `step()` from any thread, and `reset()` recovers; PCG64
 determinism, ranges and moments; the numpy summation order with a provably different input.
 
-Python (`pytest tests/py`, 105 tests, three of them for `scripts/aggregate_ppo_seeds.py`): the equality cases above at three seeds each plus two
+Python (`pytest tests/py`, 106 tests, three of them for `scripts/aggregate_ppo_seeds.py`): the equality cases above at three seeds each plus two
 DR cases at two seeds; every model field the randomiser writes, bit-identical after reset (3 variants x 2 seeds,
 nominal and DR: a +5 % force-limit error under DR passes the equality cases and fails here); every `make_config` /
 `dr_config` keyword read back at non-default values; the comparator itself (one planted finite difference in obs,

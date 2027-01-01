@@ -391,3 +391,35 @@ def test_results_sweep_prose():
         f"{100 * (1 - last / max(r)):.0f}% under the peak.",
     ):
         assert want in text, want
+
+
+def test_step_lock_speed_comparison():
+    """The new / old speed ratios of bench/ab.py, medians and intervals computed again from the raw rates."""
+    from math import comb
+    from statistics import median
+    readme = open(os.path.join(REPO, "README.md"), encoding="utf-8").read()
+    doc = open(os.path.join(REPO, "docs", "RESULTS.md"), encoding="utf-8").read()
+
+    def middle(x):
+        x, n = sorted(x), len(x)
+        k = max(k for k in range(1, n // 2) if 1 - 2 * sum(comb(n, i) for i in range(k)) / 2 ** n >= 0.95)
+        return median(x), x[k - 1], x[n - k]
+
+    d = _load("ab_lock_and_errors.json")
+    assert (d["a"], d["b"], d["pairs"], d["seconds"]) == ("ed4456d", "0a6f0fa", 18, 10)
+    assert [r["threads"] for r in d["rows"]] == [1, 2, 4]
+    said = []
+    for r in d["rows"]:
+        ratios = [b / a for a, b in zip(r["rates_a"], r["rates_b"])]
+        assert len(ratios) == 18
+        for x in (ratios, ratios[5:]):                                  # all pairs, and without the first five
+            med, low, high = middle(x)
+            assert low <= 1 <= high                                     # "no difference is shown"
+        said.append("{:.3f} {:.3f} {:.3f}".format(*middle(ratios)).split())
+    busy = [int(w.split("(")[1].split("%")[0]) for w in d["busy_processes"]]
+    assert f"{len(busy)} of the {3 * 2 * 18} windows started while another program used {min(busy)} to {max(busy)} % of one core" in doc
+    one, two, four = said
+    assert (f"new / old speed {one[0]} on 1 thread (95 % interval {one[1]} to {one[2]}), {two[0]} on 2 ({two[1]} to {two[2]}), "
+            f"{four[0]} on 4 ({four[1]} to {four[2]})") in readme
+    for m, lo, hi in said:
+        assert f"{m} ({lo} to {hi})" in doc
